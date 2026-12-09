@@ -1,0 +1,1140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>ECDLP Lab — Solve &amp; Reverse Elliptic-Curve Keys, Step by Step</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  body{padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  :root{
+    --bg:#edf0f5; --panel:#ffffff; --panel2:#f4f6fa; --ink:#131a2a; --muted:#5a6579;
+    --line:#d7dde8; --teal:#0e7c86; --teal-soft:#dff3f4; --violet:#6d4bd8; --violet-soft:#e9e2fd;
+    --amber:#b97a0c; --amber-soft:#fdf0d3; --pink:#c2337b; --pink-soft:#fbe0ee;
+    --green:#177245; --green-soft:#dcf2e4; --red:#b3261e; --red-soft:#fbe3e1;
+    --code-bg:#101828; --code-ink:#dbe7ff; --shadow:0 10px 30px rgba(19,26,42,.08);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a0f1e; --panel:#121a2e; --panel2:#0e1526; --ink:#e8edf7; --muted:#9aa7bd;
+      --line:#26324d; --teal:#3ec6d1; --teal-soft:#12333d; --violet:#a68cff; --violet-soft:#251d4d;
+      --amber:#f2b544; --amber-soft:#3d2f0e; --pink:#f27bb5; --pink-soft:#3d1630;
+      --green:#4cc983; --green-soft:#123626; --red:#ff8a80; --red-soft:#3d1714;
+      --code-bg:#070b16; --code-ink:#cfe0ff; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto} *{animation:none!important;transition:none!important}}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+  a{color:var(--teal)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 18px 56px}
+  /* Hero */
+  .hero{padding:38px 0 8px}
+  .hero h1{font-size:clamp(2rem,5.4vw,3.4rem);line-height:1.04;margin:0 0 12px;letter-spacing:-.02em;font-weight:800}
+  .hero h1 .accent{color:var(--teal)}
+  .hero p.lede{font-size:clamp(1.02rem,2.4vw,1.22rem);color:var(--muted);max-width:46rem;margin:0 0 18px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:.86rem;font-weight:600}
+  .chip b{color:var(--teal)}
+  .trapdoor{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:stretch;margin:22px 0 4px}
+  .td-box{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+  .td-box h3{margin:0 0 6px;font-size:.95rem}
+  .td-box p{margin:0;color:var(--muted);font-size:.92rem}
+  .td-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);font-size:.78rem;font-weight:600;text-align:center;min-width:92px}
+  .td-arrow .arr{font-size:1.5rem;color:var(--teal);line-height:1}
+  .td-arrow .hard{color:var(--pink)}
+  @media (max-width:640px){.trapdoor{grid-template-columns:1fr}.td-arrow{flex-direction:row;min-width:0;padding:2px 0}.td-arrow .arr{transform:rotate(90deg)}}
+  /* Sections & cards */
+  section{margin-top:34px}
+  h2{font-size:clamp(1.35rem,3vw,1.8rem);margin:0 0 8px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin:0 0 16px;max-width:44rem}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media (max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+  /* Lab layout */
+  .lab{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+  @media (max-width:900px){.lab{grid-template-columns:1fr}}
+  label.flabel{display:block;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+  label.flabel:first-child{margin-top:0}
+  select,input[type="number"],input[type="text"]{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--ink);font:inherit;font-size:.95rem}
+  input[type="range"]{width:100%;accent-color:var(--teal);min-height:2.25rem}
+  .btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:11px;padding:10px 16px;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;min-height:44px}
+  .btn:hover{border-color:var(--teal)}
+  .btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  @media (prefers-color-scheme: dark){.btn.primary{color:#06222a}}
+  .btn.danger{background:var(--red-soft);color:var(--red);border-color:var(--red)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btnrow{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+  .btnrow .btn{flex:1 1 auto}
+  .kv{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:14px 16px;font-size:.85rem;overflow-x:auto;white-space:pre-wrap;word-break:break-word;line-height:1.7}
+  .kv .k{color:#7dd3e8}
+  .secret{filter:blur(5px);user-select:none}
+  .hint{font-size:.85rem;color:var(--muted);margin:6px 0 0}
+  /* Phase stepper */
+  .phases{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .phase{flex:1 1 150px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2);font-size:.86rem}
+  .phase .n{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--line);align-items:center;justify-content:center;font-weight:800;font-size:.78rem;margin-right:7px}
+  .phase.active{border-color:var(--violet);background:var(--violet-soft)}
+  .phase.active .n{background:var(--violet);color:#fff}
+  .phase.done{border-color:var(--green);background:var(--green-soft)}
+  .phase.done .n{background:var(--green);color:#fff}
+  /* Stats */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+  @media (max-width:640px){.stats{grid-template-columns:1fr 1fr}}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 13px}
+  .stat .v{font-size:1.25rem;font-weight:800;line-height:1.2}
+  .stat .l{font-size:.76rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .progress{height:14px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .progress > div{height:100%;width:0%;background:linear-gradient(90deg,var(--violet),var(--teal));transition:width .18s ease}
+  .formula{background:var(--amber-soft);border:1px solid var(--amber);border-radius:12px;padding:11px 14px;font-size:.92rem;margin-top:12px;min-height:48px}
+  /* Log */
+  .log{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px 14px;height:252px;overflow-y:auto;font-size:.78rem;line-height:1.65}
+  .log .baby{color:#b7a6ff}.log .giant{color:#ff9ecf}.log .hit{color:#7be495;font-weight:700}.log .dim{opacity:.65}
+  /* Result */
+  .result{display:none;margin-top:14px;background:var(--green-soft);border:1px solid var(--green);border-radius:12px;padding:14px 16px}
+  .result.show{display:block}
+  .result .big{font-size:1.3rem;font-weight:800}
+  /* Plot */
+  .plotwrap{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .plotwrap svg{width:100%;height:auto;display:block}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem;margin-top:8px;color:var(--muted)}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  /* Tables */
+  .tblwrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:.9rem}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  tr:last-child td{border-bottom:none}
+  .bar-row{display:grid;grid-template-columns:86px 1fr 118px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+  .bar-row:last-child{border-bottom:none}
+  .bar-track{height:16px;background:var(--panel2);border-radius:6px;position:relative;overflow:hidden}
+  .bar-fill{position:absolute;inset:0 auto 0 0;background:var(--teal);border-radius:6px}
+  .bar-fill.huge{background:var(--pink)}
+  details{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 16px;margin-bottom:10px}
+  summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
+  details p{color:var(--muted);margin:0 0 12px}
+  details p b, details li b{color:var(--ink)}
+  .callout{border-radius:12px;padding:14px 16px;font-size:.94rem}
+  .callout.warn{background:var(--amber-soft);border:1px solid var(--amber)}
+  .callout.info{background:var(--teal-soft);border:1px solid var(--teal)}
+  .callout p{margin:0}
+  footer{margin-top:44px;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line);padding-top:16px}
+  @media (max-width:640px){
+    table{font-size:.76rem}
+    th,td{padding:6px 5px;word-break:break-word}
+    .bar-row{grid-template-columns:62px 1fr 90px;font-size:.8rem}
+    .card{padding:15px}
+  }
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  /* Quantum module */
+  .q-state{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px 14px;font-size:.86rem;line-height:1.7;overflow-x:auto}
+  .prob-row{display:grid;grid-template-columns:52px 1fr 64px;gap:10px;align-items:center;margin:8px 0;font-size:.88rem}
+  .prob-track{height:18px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .prob-fill{height:100%;background:var(--violet);border-radius:999px;transition:width .25s ease}
+  .prob-fill.teal{background:var(--teal)} .prob-fill.pink{background:var(--pink)}
+  .hist{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .hist2{grid-template-columns:1fr 1fr}
+  @media(max-width:560px){.hist{grid-template-columns:1fr 1fr}}
+  .hist-box{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .hist-box .hv{font-size:1.35rem;font-weight:800}
+  .hist-box .hl{font-size:.78rem;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+  .hist-bar{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:8px}
+  .hist-bar>div{height:100%;background:var(--teal)}
+  .circuit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+  .gate{border:2px solid var(--violet);background:var(--violet-soft);border-radius:10px;padding:8px 12px;font-weight:800;font-size:.88rem;text-align:center;min-width:52px}
+  .gate.small{min-width:44px;padding:6px 8px;font-size:.8rem}
+  .wire{flex:0 0 18px;height:2px;background:var(--muted)}
+  .qsteps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  @media(max-width:700px){.qsteps{grid-template-columns:1fr 1fr}}
+  .qstep{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--panel2);font-size:.85rem}
+  .qstep.active{border-color:var(--violet);background:var(--violet-soft)}
+  .qstep.done{border-color:var(--green);background:var(--green-soft)}
+  input[type="range"].qrange{accent-color:var(--violet)}
+  .wall-big{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800;line-height:1.1}
+  .myth{background:var(--pink-soft);border:1px solid var(--pink);border-radius:12px;padding:14px 16px}
+  .myth p,.callout p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>The Elliptic-Curve <span class="accent">Discrete Log Lab</span></h1>
+    <p class="lede">Every ECC private key is just a number <span class="mono">d</span>. The public key is <span class="mono">Q = d·G</span> — easy to compute forward, brutally hard to reverse. Here you will actually reverse it, live, on toy curves small enough to crack — then watch the same attack die as the key grows.</p>
+    <div class="chips">
+      <span class="chip">Real solver: <b>Baby-Step Giant-Step + Brute Force</b></span>
+      <span class="chip">Toy curves: <b>8 → 19-bit</b> keys</span>
+      <span class="chip">Real Bitcoin curve: <b>256-bit</b> — out of reach</span>
+      <span class="chip" id="gpuChip">Engine: <b>CPU (JavaScript)</b> · checking WebGPU…</span>
+    </div>
+
+    <div class="trapdoor">
+      <div class="td-box">
+        <h3>➡️ Forward — easy (milliseconds)</h3>
+        <p>Pick a secret number <span class="mono">d</span>. Add the generator point <span class="mono">G</span> to itself <span class="mono">d</span> times using the curve's chord-and-tangent rules. Publish the result <span class="mono">Q</span>. Anyone can verify it.</p>
+      </div>
+      <div class="td-arrow" aria-hidden="true">
+        <span>forward: trivial</span><span class="arr">⇄</span><span class="hard">reverse: the ECDLP</span>
+      </div>
+      <div class="td-box">
+        <h3>⬅️ Reverse — the hard problem</h3>
+        <p>Given only <span class="mono">Q</span> and <span class="mono">G</span>, find <span class="mono">d</span>. There is no shortcut formula — the best known classical attacks need about <span class="mono">√n</span> point operations. That square root is the whole story of this page.</p>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ THE LAB ============ -->
+  <section id="lab" aria-labelledby="labH">
+    <h2 id="labH">1 · The cracking lab</h2>
+    <p class="sub">Pick a toy curve, generate a real key pair on it, then run the solver and watch every phase. Start on Level 1 with the speed set to <b>Watch me</b> — the pacing delay is deliberate, so you can see what is being computed. Then climb the levels.</p>
+
+    <div class="lab">
+      <div class="card">
+        <label class="flabel" for="levelSel">Curve &amp; key size</label>
+        <select id="levelSel"></select>
+        <p class="hint" id="levelHint"></p>
+
+        <label class="flabel">The curve (public — everyone knows this)</label>
+        <div class="kv mono" id="curveBox" aria-live="polite"></div>
+
+        <label class="flabel" for="dInput">Private key d (the secret)</label>
+        <input type="number" id="dInput" min="1" step="1" />
+        <p class="hint">Stored only in this page, only for these toy curves. <button type="button" id="peekBtn" class="btn" style="min-height:36px;padding:4px 12px;font-size:.85rem">Hide d</button></p>
+        <div class="btnrow">
+          <button class="btn" id="randomBtn" type="button">🎲 New random key</button>
+          <button class="btn" id="applyBtn" type="button">Use this d</button>
+        </div>
+
+        <label class="flabel" for="methodSel">Attack method</label>
+        <select id="methodSel">
+          <option value="bsgs">Baby-Step Giant-Step — ~√n steps</option>
+          <option value="brute">Brute force — up to n steps (feel the difference)</option>
+        </select>
+
+        <label class="flabel" for="speedSel">Visualization speed</label>
+        <select id="speedSel">
+          <option value="watch">🐢 Watch me — 1 step at a time</option>
+          <option value="slow">Slow — small batches</option>
+          <option value="fast" selected>Fast — large batches</option>
+          <option value="max">⚡ Full speed — no pacing</option>
+        </select>
+        <p class="hint">Pacing is added on purpose for teaching. “Full speed” shows your machine's honest pace — that's the rate used for the growth estimates below.</p>
+
+        <div class="btnrow">
+          <button class="btn primary" id="runBtn" type="button">▶ Crack this key</button>
+          <button class="btn" id="pauseBtn" type="button" disabled>⏸ Pause</button>
+          <button class="btn danger" id="stopBtn" type="button" disabled>■ Stop</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="phases" id="phases">
+          <div class="phase" data-phase="1"><span class="n">1</span><b>Set up</b><br><span style="color:var(--muted)">Compute Q = d·G, hide d</span></div>
+          <div class="phase" data-phase="2"><span class="n">2</span><b id="phase2Title">Build baby-step table</b><br><span style="color:var(--muted)" id="phase2Text">Store j·G for j = 0…m−1</span></div>
+          <div class="phase" data-phase="3"><span class="n">3</span><b id="phase3Title">Walk giant steps</b><br><span style="color:var(--muted)" id="phase3Text">Check Q − i·m·G against the table</span></div>
+          <div class="phase" data-phase="4"><span class="n">4</span><b>Match &amp; verify</b><br><span style="color:var(--muted)">d = i·m + j, then check d·G = Q</span></div>
+        </div>
+
+        <div class="plotwrap">
+          <svg id="plot" viewBox="0 0 520 380" role="img" aria-label="Plot of curve points over the finite field, with the generator, public key, and the solver's current points highlighted"></svg>
+          <div class="legend">
+            <span><span class="dot" style="background:var(--muted)"></span>Curve points</span>
+            <span><span class="dot" style="background:var(--teal)"></span>G — generator</span>
+            <span><span class="dot" style="background:var(--amber)"></span>Q — public key</span>
+            <span><span class="dot" style="background:var(--violet)"></span>Baby step j·G</span>
+            <span><span class="dot" style="background:var(--pink)"></span>Giant step Q − i·m·G</span>
+          </div>
+          <p class="hint" id="plotNote"></p>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><div class="v mono" id="stSteps">0</div><div class="l">Point operations</div></div>
+          <div class="stat"><div class="v mono" id="stTime">0.0s</div><div class="l">Elapsed</div></div>
+          <div class="stat"><div class="v mono" id="stRate">—</div><div class="l">Ops / sec (compute)</div></div>
+          <div class="stat"><div class="v mono" id="stEta">—</div><div class="l">Expected total steps</div></div>
+        </div>
+        <div class="progress" aria-hidden="true"><div id="progBar"></div></div>
+        <div class="formula mono" id="formulaBox">Press “Crack this key”. The solver knows only G and Q — exactly what an attacker sees on a real network.</div>
+
+        <div class="result" id="resultBox" role="status"></div>
+
+        <label class="flabel" style="margin-top:18px">Live computation log</label>
+        <div class="log mono" id="logBox" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW BSGS WORKS ============ -->
+  <section aria-labelledby="howH">
+    <h2 id="howH">2 · How the attack works, step by step</h2>
+    <p class="sub">Baby-Step Giant-Step (Shanks) trades memory for time. Instead of trying every d one by one, it meets in the middle — and that is why it costs √n instead of n.</p>
+    <div class="grid3">
+      <div class="card">
+        <h3 style="margin-top:0">Step A — Split the secret</h3>
+        <p style="color:var(--muted);margin:0">Write the unknown as <span class="mono" style="color:var(--ink)">d = i·m + j</span>, where <span class="mono" style="color:var(--ink)">m = ⌈√n⌉</span>. Now instead of one unknown up to n, there are two unknowns, each only up to √n. For a 256-bit key that's still 2<sup>128</sup> each — remember that for later.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Step B — Baby steps (precompute)</h3>
+        <p style="color:var(--muted);margin:0">Compute and store every <span class="mono" style="color:var(--ink)">j·G</span> for j = 0…m−1 in a lookup table. This is the violet trail in the plot. It costs √n operations and √n memory — the memory bill is one reason real keys are safe.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Step C — Giant steps (search)</h3>
+        <p style="color:var(--muted);margin:0">Compute the stride point <span class="mono" style="color:var(--ink)">−m·G</span>, then walk <span class="mono" style="color:var(--ink)">Q, Q − m·G, Q − 2m·G, …</span> (the pink trail). When a walk point equals a stored baby point, <span class="mono" style="color:var(--ink)">Q − i·m·G = j·G</span>, so <span class="mono" style="color:var(--ink)">d = i·m + j</span>. Done.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">The same curve, two pictures</h3>
+      <div class="grid2">
+        <div>
+          <svg id="realPlot" viewBox="0 0 460 260" style="width:100%;height:auto" role="img" aria-label="The elliptic curve drawn over the real numbers, showing the chord rule for adding two points"></svg>
+          <p class="hint">Over the real numbers the curve is a smooth loop-ish shape, and “adding” points is geometry: draw a line through P and Q, reflect the third intersection. That's the picture in textbooks.</p>
+        </div>
+        <div>
+          <svg id="modPlot" viewBox="0 0 460 260" style="width:100%;height:auto" role="img" aria-label="The same kind of curve over a small finite field, where the points form a scattered grid"></svg>
+          <p class="hint">Cryptography uses the same equation <i>modulo a prime p</i>. The smooth shape shatters into a scatter of points (the lab plot above) — but the addition rules, and therefore the whole key system, work identically.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GROWTH ============ -->
+  <section aria-labelledby="growH">
+    <h2 id="growH">3 · Why “a little bigger” is catastrophic for the attacker</h2>
+    <p class="sub">Every extra bit <b>doubles</b> the key space. The best attack grows by √2 per bit — slower, but still exponential. The bars below use <b>your</b> measured full-speed rate from the lab (run a crack at Full speed to calibrate), and the √n cost of Pollard-rho / BSGS-class attacks.</p>
+    <div class="card">
+      <div id="growthBars"></div>
+      <p class="hint" id="rateNote"></p>
+      <div class="tblwrap" style="margin-top:14px">
+        <table>
+          <thead><tr><th>Key size</th><th>Key space</th><th>Attack steps (≈√space)</th><th>Time at your measured rate</th><th>Reality check</th></tr></thead>
+          <tbody id="growthTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">Your run history (this session)</h3>
+      <p class="hint" style="margin:0 0 10px">Every crack you finish lands here. Climb the levels and compare the last two columns: the key space multiplies, and the steps follow the square-root curve — until the curve itself runs out and only the 256-bit wall remains.</p>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>Level</th><th>Method</th><th>Key space</th><th>Steps taken</th><th>√space (predicted)</th><th>Time</th><th>Result</th></tr></thead>
+          <tbody id="historyBody"><tr><td colspan="7" style="color:var(--muted)">No runs yet — crack Level 1 above.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:16px">
+      <p><b>The 256-bit wall, in one sentence:</b> a 256-bit key needs ≈ 2<sup>128</sup> ≈ 3.4 × 10<sup>38</sup> attack steps. At a billion steps per second — far faster than this page — that's ≈ 10<sup>22</sup> years, roughly a trillion times the age of the universe. Doubling hardware doesn't dent an exponent; that's the entire design.</p>
+    </div>
+  </section>
+
+  <!-- ============ GPU / RHO ============ -->
+  <section aria-labelledby="gpuH">
+    <h2 id="gpuH">4 · “Can my eGPU crack it?” — Pollard's rho &amp; parallel search</h2>
+    <p class="sub">Short answer: a GPU helps a lot on toy sizes and essentially not at all on real ones. Here's why, honestly.</p>
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">What a GPU is actually good at here</h3>
+        <p style="color:var(--muted)">The attack used on serious targets isn't BSGS (its √n memory is impossible at scale) — it's <b style="color:var(--ink)">Pollard's rho</b>: a pseudo-random walk through curve points looking for a collision, needing the same ≈√n steps but almost <b style="color:var(--ink)">no memory</b>. Walks are independent, so thousands of GPU cores can each run their own walk and report “distinguished points” to compare. That's a near-linear speedup with core count — an eGPU with ~3,000 cores is genuinely thousands of times faster than one CPU core on this workload.</p>
+        <p style="color:var(--muted);margin-bottom:0">This page detects WebGPU (the browser's GPU interface) in the chip at the top. The teaching solver itself runs on CPU JavaScript so every step stays visible; a native CUDA/OpenCL rho implementation is what you'd use to put an eGPU to work on the toy curves — and tools like that exist for exactly these small sizes.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Why it still loses to 256 bits</h3>
+        <p style="color:var(--muted)">Parallelism divides the work; it doesn't change the exponent. Going from 1 core to 3,000 cores cuts 2<sup>128</sup> steps to ≈ 2<sup>116</sup> steps. You'd need about 2<sup>64</sup> GPUs — more than atoms in a lot of things — to make 256-bit keys fall in a human lifetime.</p>
+        <p style="color:var(--muted)">That's also why puzzle-style challenges with <i>restricted</i> keys (e.g. a Bitcoin puzzle key known to lie in a small range) do fall to GPU farms using <b style="color:var(--ink)">Pollard's kangaroo</b>: the range, not the curve, is small. Shrink the search space and the math on this page applies directly.</p>
+        <p style="color:var(--muted);margin-bottom:0"><b style="color:var(--ink)">Quantum footnote:</b> Shor's algorithm would solve ECDLP in polynomial time on a large fault-tolerant quantum computer. No such machine exists yet — which is why the world is migrating to post-quantum schemes anyway. The full story, with a working simulator, is §5 below.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUANTUM MODULE ============ -->
+  <section aria-labelledby="quantumH">
+    <h2 id="quantumH">5 · The quantum turn — Shor doesn't search, it finds a period</h2>
+    <p class="sub">Everything above is classical search: even the best attack needs about √n steps. A quantum computer changes the <b>rule</b>, not just the speed. This module lets you feel how — with a real statevector simulator running in your browser. No quantum hardware is involved, and that limitation is itself the final lesson.</p>
+
+    <div class="myth" role="note">
+      <p><b>Kill this misconception first:</b> “Quantum tries every key at once and reads them all out.” It does not. A register can hold a superposition of many values, but <b>measurement returns only one result</b> and destroys the rest. Shor's algorithm works because <b>interference</b> cancels wrong answers and amplifies the right pattern — the period — before you measure. No interference trick, no speedup.</p>
+    </div>
+
+    <div class="grid2" style="margin-top:16px">
+      <!-- 1-qubit playground -->
+      <div class="card">
+        <h3 style="margin-top:0">A · One qubit — superposition &amp; collapse</h3>
+        <p style="color:var(--muted)">A qubit is α|0⟩ + β|1⟩. The numbers α and β are <b style="color:var(--ink)">amplitudes</b>; the chance of measuring 0 is |α|² and of 1 is |β|². Start in |0⟩, press <b style="color:var(--ink)">Hadamard (H)</b> to split it 50/50, then measure repeatedly — each measurement collapses it to a single bit.</p>
+        <div style="display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center">
+          <svg id="blochSvg" viewBox="0 0 160 160" style="width:100%;height:auto" role="img" aria-label="Bloch sphere projection showing the current qubit state vector"></svg>
+          <div>
+            <div class="q-state mono" id="q1State">|ψ⟩ = 1.000|0⟩ + 0.000|1⟩</div>
+            <div class="prob-row"><span class="mono"><b>|0⟩</b></span><span class="prob-track"><span class="prob-fill teal" id="p0Bar" style="width:100%"></span></span><span class="mono" id="p0Txt">100%</span></div>
+            <div class="prob-row"><span class="mono"><b>|1⟩</b></span><span class="prob-track"><span class="prob-fill pink" id="p1Bar" style="width:0%"></span></span><span class="mono" id="p1Txt">0%</span></div>
+            <p class="hint" id="q1Msg">State: definitely 0. Apply H to create superposition.</p>
+          </div>
+        </div>
+        <div class="btnrow">
+          <button class="btn" type="button" id="qReset">↺ Reset |0⟩</button>
+          <button class="btn primary" type="button" id="qH">H — Hadamard</button>
+          <button class="btn" type="button" id="qX">X — flip</button>
+          <button class="btn" type="button" id="qZ">Z — phase</button>
+        </div>
+        <div class="btnrow">
+          <button class="btn" type="button" id="qMeas1">Measure once</button>
+          <button class="btn" type="button" id="qMeas100">Measure × 100</button>
+          <button class="btn" type="button" id="qClearHist">Clear histogram</button>
+        </div>
+        <div class="hist hist2">
+          <div class="hist-box"><div class="hv mono" id="cnt0">0</div><div class="hl">Measured 0</div><div class="hist-bar"><div id="cnt0Bar" style="width:0%"></div></div></div>
+          <div class="hist-box"><div class="hv mono" id="cnt1">0</div><div class="hl">Measured 1</div><div class="hist-bar"><div id="cnt1Bar" style="width:0%"></div></div></div>
+        </div>
+        <p class="hint">Tip: after H, Measure × 100 should land near 50 / 50 — never exactly, because each shot is random. Measure once and the Bloch arrow snaps to a pole: that snap is collapse. Press H again after collapse and you re-split from wherever you landed.</p>
+      </div>
+
+      <!-- Bell state -->
+      <div class="card">
+        <h3 style="margin-top:0">B · Two qubits — entanglement (Bell state)</h3>
+        <p style="color:var(--muted)">Apply H to the first qubit, then CNOT to copy it onto the second. The pair becomes (|00⟩ + |11⟩) / √2 — neither qubit has its own state any more; only the <b style="color:var(--ink)">pair</b> does. Measure many times: you should get only <b style="color:var(--ink)">00 and 11</b>, never 01 or 10.</p>
+        <div class="circuit" aria-label="Bell state circuit: Hadamard then CNOT">
+          <span class="mono" style="font-weight:700">|00⟩</span><span class="wire"></span><span class="gate">H<br><small>on q₀</small></span><span class="wire"></span><span class="gate">CNOT<br><small>q₀ → q₁</small></span><span class="wire"></span><span class="mono" style="font-weight:700">(|00⟩+|11⟩)/√2</span>
+        </div>
+        <div class="q-state mono" id="bellState">Press “Build Bell state” to run H + CNOT on |00⟩.</div>
+        <div id="bellProbs" style="margin-top:10px"></div>
+        <div class="btnrow">
+          <button class="btn primary" type="button" id="bellBuild">Build Bell state</button>
+          <button class="btn" type="button" id="bellMeas">Measure × 200</button>
+          <button class="btn" type="button" id="bellReset">Reset</button>
+        </div>
+        <div class="hist" id="bellHist">
+          <div class="hist-box"><div class="hv mono" data-bell="00">0</div><div class="hl">00</div></div>
+          <div class="hist-box"><div class="hv mono" data-bell="01">0</div><div class="hl">01 — should stay 0</div></div>
+          <div class="hist-box"><div class="hv mono" data-bell="10">0</div><div class="hl">10 — should stay 0</div></div>
+          <div class="hist-box"><div class="hv mono" data-bell="11">0</div><div class="hl">11</div></div>
+        </div>
+        <p class="hint" id="bellMsg">No measurements yet.</p>
+      </div>
+    </div>
+
+    <!-- Tiny Shor -->
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">C · Tiny Shor, end to end — factor 15 by finding a period</h3>
+      <p style="color:var(--muted);max-width:52rem">Shor factoring and Shor for ECDLP are the same idea: hide the secret in a <b style="color:var(--ink)">periodic function</b>, use a Quantum Fourier Transform (QFT) to reveal the period, then do ordinary classical maths with it. Here N = 15 and a = 7. The sequence 7<sup>x</sup> mod 15 is 1, 7, 4, 13, 1, 7, 4, 13… — period <span class="mono" style="color:var(--ink)">r = 4</span>. Find r and the factors fall out: gcd(7<sup>2</sup> − 1, 15) = 3 and gcd(7<sup>2</sup> + 1, 15) = 5. The simulator below uses <b style="color:var(--ink)">7 qubits</b> (3 counting + 4 work = 128 amplitudes) and a real statevector — every gate is applied to the full vector, exactly as a simulator must.</p>
+      <div class="circuit" aria-label="Shor circuit stages">
+        <span class="gate small">H ⊗ 3<br><small>superposition</small></span><span class="wire"></span><span class="gate small">U: |x⟩|0⟩ → |x⟩|7<sup>x</sup> mod 15⟩<br><small>mod-exp</small></span><span class="wire"></span><span class="gate small">QFT†<br><small>on counting register</small></span><span class="wire"></span><span class="gate small">Measure<br><small>→ period</small></span>
+      </div>
+      <div class="qsteps" id="shorSteps">
+        <div class="qstep" data-s="1"><b>1 · Superposition</b><br><span style="color:var(--muted)">H on 3 counting qubits: all x = 0…7 at once, as amplitudes.</span></div>
+        <div class="qstep" data-s="2"><b>2 · Entangle with f(x)</b><br><span style="color:var(--muted)">Compute 7<sup>x</sup> mod 15 into the work register. Counting and work registers are now entangled.</span></div>
+        <div class="qstep" data-s="3"><b>3 · QFT interference</b><br><span style="color:var(--muted)">Inverse QFT makes amplitudes for non-period spacings cancel; multiples of 8/r = 2 survive.</span></div>
+        <div class="qstep" data-s="4"><b>4 · Measure &amp; finish classically</b><br><span style="color:var(--muted)">Read y, recover r from y/8, then gcd gives 3 × 5.</span></div>
+      </div>
+      <div class="btnrow" style="max-width:560px">
+        <button class="btn primary" type="button" id="shorRun">▶ Run tiny Shor (simulated)</button>
+        <button class="btn" type="button" id="shorMeasure">Measure again</button>
+      </div>
+      <div class="grid2" style="margin-top:14px">
+        <div>
+          <label class="flabel">After the QFT — measurement probabilities (counting register)</label>
+          <div id="shorChart"><p class="hint">Run the demo. Peaks should appear only at y = 0, 2, 4, 6 — spacing 2 = 8 / r, so r = 4.</p></div>
+        </div>
+        <div>
+          <label class="flabel">Shor log</label>
+          <div class="log mono" id="shorLog" style="height:210px" aria-live="polite"></div>
+          <div class="result" id="shorResult" role="status"></div>
+        </div>
+      </div>
+      <p class="hint">For ECDLP the same skeleton applies: build a periodic function of two variables from Q and G, QFT it, and the period <i>is</i> d (up to classical post-processing). The cost grows as a polynomial in the key size — roughly cubic — instead of 2<sup>k/2</sup>. That is why Shor breaks ECC and RSA in principle, while <b>Grover's</b> algorithm only gives a square-root speedup on symmetric search: AES-256 effectively becomes AES-128, which is still safe. Use AES-256 and symmetric crypto survives; ECC does not.</p>
+    </div>
+
+    <!-- Simulator wall -->
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3 style="margin-top:0">D · The simulator wall — why this demo stays tiny</h3>
+        <p style="color:var(--muted)">This page's simulator is a classical program storing <b style="color:var(--ink)">2<sup>n</sup> complex amplitudes</b> (16 bytes each). Drag the qubit count and watch memory explode. A simulator is faithful — the maths above is real — but it gives <b style="color:var(--ink)">zero speedup</b>: it pays the exponential cost a quantum computer avoids by <i>being</i> the amplitudes.</p>
+        <label class="flabel" for="wallRange">Simulated qubits: <span class="mono" id="wallN">7</span> (what tiny Shor above uses)</label>
+        <input type="range" class="qrange" id="wallRange" min="1" max="50" value="7" />
+        <p class="wall-big mono" id="wallAmps">128 amplitudes</p>
+        <p class="mono" id="wallMem" style="margin:4px 0;color:var(--muted)">Memory: 2 KB — trivial.</p>
+        <p id="wallVerdict" style="margin:8px 0 0">A laptop laughs at this. Add qubits and keep watching.</p>
+        <div class="tblwrap" style="margin-top:12px">
+          <table>
+            <thead><tr><th>Qubits</th><th>Amplitudes (2<sup>n</sup>)</th><th>Memory @16 B each</th><th>Verdict</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">10</td><td class="mono">1,024</td><td class="mono">16 KB</td><td>Trivial</td></tr>
+              <tr><td class="mono">20</td><td class="mono">1,048,576</td><td class="mono">16 MB</td><td>Easy</td></tr>
+              <tr><td class="mono">30</td><td class="mono">1,073,741,824</td><td class="mono">≈ 16 GB</td><td>A whole high-end laptop, just to store the state</td></tr>
+              <tr><td class="mono">40</td><td class="mono">≈ 1.1 × 10¹²</td><td class="mono">≈ 16 TB</td><td>Infeasible on a desktop — a serious cluster</td></tr>
+              <tr><td class="mono">50</td><td class="mono">≈ 1.1 × 10¹⁵</td><td class="mono">≈ 16 PB</td><td>Beyond any single machine</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Exactly parallel to the classical ladder in §3: the demo is honest at toy size, and the exponent is the lesson. Simulating 256 qubits would need 2<sup>256</sup> amplitudes — more numbers than atoms in the observable universe.</p>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3 style="margin-top:0">Resource reality — why your keys are still safe today</h3>
+          <p style="color:var(--muted)">Breaking P-256 with Shor needs on the order of <b style="color:var(--ink)">a few thousand logical (error-corrected) qubits</b> running millions of gates without losing coherence. Each logical qubit may need hundreds to thousands of physical qubits underneath it, so the full machine plausibly needs <b style="color:var(--ink)">millions of physical qubits</b>.</p>
+          <p style="color:var(--muted)">Today's best machines have roughly <b style="color:var(--ink)">1,000+ noisy physical qubits</b> and nothing close to thousands of logical qubits. There is no machine today — and none announced — that can run Shor against a real 256-bit key. Anyone claiming a laptop, a simulator, or a small cloud QPU “broke Bitcoin” has broken a toy, like the ones on this page.</p>
+          <p style="color:var(--muted);margin-bottom:0">What <i>is</i> real today is <b style="color:var(--ink)">harvest now, decrypt later</b>: an adversary can record encrypted traffic now and decrypt it years later if a large fault-tolerant machine arrives. Data that must stay secret for decades should migrate early.</p>
+        </div>
+        <div class="callout info" style="margin-top:16px">
+          <p><b>The post-quantum migration:</b> NIST has standardised replacements that no known quantum algorithm breaks — <b>ML-KEM</b> (key exchange, FIPS 203, from Kyber) and <b>ML-DSA</b> (signatures, FIPS 204, from Dilithium), with SLH-DSA as a conservative backup. New systems should use hybrid classical + ML-KEM key exchange where possible, so a break of either half alone is not enough. The teaching takeaway: Shor ends ECC/RSA's story eventually — planning for it starts now, panicking about it does not.</p>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3 style="margin-top:0">Classical vs quantum, side by side</h3>
+          <div class="tblwrap"><table>
+            <thead><tr><th>Attack</th><th>Cost vs key size</th><th>Verdict</th></tr></thead>
+            <tbody>
+              <tr><td>Brute force (classical)</td><td class="mono">2<sup>k</sup></td><td>Dead by ~40 bits on this page's ladder</td></tr>
+              <tr><td>BSGS / Pollard rho (classical)</td><td class="mono">2<sup>k/2</sup></td><td>Why 256-bit ECC ≈ 128-bit security</td></tr>
+              <tr><td>GPU farm (classical, parallel)</td><td class="mono">2<sup>k/2</sup> ÷ cores</td><td>Moves the wall, doesn't remove it</td></tr>
+              <tr><td>Grover (quantum, symmetric)</td><td class="mono">2<sup>k/2</sup></td><td>AES-256 → ~128-bit: still safe</td></tr>
+              <tr><td><b>Shor (quantum, ECC/RSA)</b></td><td class="mono">poly(k) ≈ k³</td><td><b>Breaks it — on a fault-tolerant machine that doesn't exist yet</b></td></tr>
+              <tr><td>Statevector simulator (classical)</td><td class="mono">2<sup>n</sup> memory</td><td>Teaches the mechanics, gives zero speedup</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEARN MORE ============ -->
+  <section aria-labelledby="faqH">
+    <h2 id="faqH">6 · Check your understanding</h2>
+    <details>
+      <summary>If BSGS needs √n steps, why not just use a 64-bit key? √64 bits is only 2³² steps — crackable, right?</summary>
+      <p>Exactly right — and that's the lesson. <b>Effective security is half the key size</b> against these attacks: a k-bit curve gives about k/2 bits of classical security. 64-bit → ~32-bit security (a weekend project). 128-bit → ~64-bit (serious hardware, borderline). <b>256-bit → ~128-bit security</b>, which is the standard target — the same level AES-128 aims for.</p>
+    </details>
+    <details>
+      <summary>Is the private key I typed here in any danger? Is this “reversing real ECC”?</summary>
+      <p>No on both counts. The keys here live only in this page, on curves with primes under ~1 million that were <b>chosen to be breakable for teaching</b>. Real systems (Bitcoin's secp256k1, TLS's P-256) use 256-bit primes. The algorithm you'd run against them is the same — it just wouldn't finish. Never paste a real private key into any website, including this one.</p>
+    </details>
+    <details>
+      <summary>Why does adding points work at all? Where does d·G come from?</summary>
+      <p>Points on the curve form a <b>group</b>: there's a rule (chord-and-tangent, computed with modular arithmetic) to “add” two points and get a third point on the curve, an identity point at infinity, and inverses. <b>d·G</b> just means “add G to itself d times,” computed fast by double-and-add in about log₂(d) steps — that's why the forward direction is milliseconds even for 256-bit d, while reversing it has no known shortcut.</p>
+    </details>
+    <details>
+      <summary>Did the quantum demo in §5 just break anything real?</summary>
+      <p>No. It factored 15 on a <b>classical simulator</b> with 7 simulated qubits — the mechanics of Shor (superposition, entanglement, QFT interference, period → answer) are real, but the simulator paid 2⁷ amplitudes of classical memory to do it and got <b>zero speedup</b>. Scaling that simulator to a real P-256 key would need 2²⁵⁶ amplitudes. A real break needs a fault-tolerant quantum computer with thousands of logical qubits; none exists. The demo's job is to show <i>why</i> such a machine would matter, not to pretend we have one.</p>
+    </details>
+    <details>
+      <summary>What would I need to reproduce the GPU version?</summary>
+      <p>A Pollard-rho implementation with distinguished points, in CUDA or OpenCL, pointed at a toy curve like the ones here. Start from the math in this lab: point add / double / negate mod p, a random walk function of the point's x-coordinate, and a shared table of distinguished points. On the Level 7 curve (~19-bit) a modest GPU finishes almost instantly — then try a 40–50-bit restricted-range kangaroo search and feel the exponent bite even on hardware.</p>
+    </details>
+  </section>
+
+  <footer>
+    ECDLP Lab — an educational simulator. All curves on this page are intentionally tiny and insecure; the solver, arithmetic, and growth math are real. Nothing you type leaves this page.
+  </footer>
+</div>
+
+<script>
+"use strict";
+/* ================= EC arithmetic over Fp (Number-safe: p < 2^21, products < 2^53) ================= */
+function mod(a,p){ a%=p; return a<0?a+p:a; }
+function egcd(a,b){ let x=0,y=1,u=1,v=0; while(a!==0){ const q=Math.floor(b/a); [x,y,u,v]=[u,v,x-u*q,y-v*q]; [a,b]=[b%a,a]; } return [b,x,y]; }
+function inv(a,p){ a=mod(a,p); if(a===0) return null; const g=egcd(a,p); if(g[0]!==1) return null; return mod(g[1],p); }
+const INF=null;
+function ptEq(P,Q){ if(P===INF||Q===INF) return P===Q; return P[0]===Q[0]&&P[1]===Q[1]; }
+function ptKey(P){ return P===INF?"INF":P[0]+","+P[1]; }
+function ptStr(P){ return P===INF?"∞ (point at infinity)":"("+P[0]+", "+P[1]+")"; }
+function ptAdd(P,Q,c){
+  if(P===INF) return Q; if(Q===INF) return P;
+  const p=c.p,a=c.a;
+  if(P[0]===Q[0] && mod(P[1]+Q[1],p)===0) return INF;
+  let lam;
+  if(P[0]===Q[0]&&P[1]===Q[1]){
+    const d=inv(2*P[1],p); if(d===null) return INF;
+    /* Reduce before multiplying: (3x²+a)·d would overflow 2^53 at these p if multiplied raw. */
+    lam=mod(mod(3*P[0]*P[0]+a,p)*d,p);
+  } else {
+    const d=inv(Q[0]-P[0],p); if(d===null) return INF;
+    lam=mod(mod(Q[1]-P[1],p)*d,p);
+  }
+  const x=mod(lam*lam-P[0]-Q[0],p);
+  const y=mod(lam*(P[0]-x)-P[1],p);
+  return [x,y];
+}
+function ptNeg(P,c){ return P===INF?INF:[P[0],mod(-P[1],c.p)]; }
+function ptMul(k,P,c){
+  let R=INF,Q=P;
+  while(k>0){ if(k&1) R=ptAdd(R,Q,c); Q=ptAdd(Q,Q,c); k>>=1; }
+  return R;
+}
+
+/* ================= Verified toy curves (group orders checked at build time) ================= */
+const LEVELS=[
+ {name:"Level 1 — Starter", bits:8,  p:233,     a:1,b:4, G:[0,2],            order:257},
+ {name:"Level 2 — Warm-up", bits:10, p:1031,    a:2,b:2, G:[0,473],          order:971},
+ {name:"Level 3 — Getting real", bits:11, p:4099, a:1,b:3, G:[3278,2059],     order:1993},
+ {name:"Level 4 — Four digits of work", bits:14, p:16411, a:4,b:1, G:[0,1],   order:16619},
+ {name:"Level 5 — Noticeably slower", bits:15, p:65537, a:2,b:3, G:[56798,16633], order:32693},
+ {name:"Level 6 — Half a million keys", bits:18, p:262147, a:0,b:2, G:[2,103214], order:262657},
+ {name:"Level 7 — Biggest toy here", bits:19, p:1048583, a:2,b:3, G:[349528,916723], order:524063},
+];
+let curve=LEVELS[0], dSecret=1, Qpub=INF, hidden=false;
+let runId=0, paused=false, running=false;
+let measuredRate=0; /* ops/sec at compute time, best full-speed measurement */
+const history=[];
+
+const $=id=>document.getElementById(id);
+const levelSel=$("levelSel"), dInput=$("dInput");
+LEVELS.forEach((L,i)=>{ const o=document.createElement("option"); o.value=i; o.textContent=L.name+" · ~"+L.bits+"-bit key · p = "+L.p.toLocaleString(); levelSel.appendChild(o); });
+
+function fmt(n){ return n.toLocaleString("en-US"); }
+function fmtTime(sec){
+  if(!isFinite(sec)) return "∞";
+  if(sec<1) return sec.toFixed(2)+"s";
+  if(sec<60) return sec.toFixed(1)+"s";
+  if(sec<3600) return (sec/60).toFixed(1)+" min";
+  if(sec<86400) return (sec/3600).toFixed(1)+" hrs";
+  if(sec<31557600) return (sec/86400).toFixed(1)+" days";
+  const yrs=sec/31557600;
+  if(yrs<1e6) return fmt(Math.round(yrs))+" years";
+  return yrs.toExponential(1)+" years";
+}
+function log(msg,cls){
+  const box=$("logBox"); const div=document.createElement("div");
+  if(cls) div.className=cls; div.textContent=msg;
+  box.appendChild(div);
+  while(box.children.length>90) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+function setPhase(n){
+  document.querySelectorAll(".phase").forEach(el=>{
+    const p=+el.dataset.phase;
+    el.classList.toggle("active",p===n);
+    el.classList.toggle("done",p<n);
+  });
+}
+function newRandomD(){
+  const buf=new Uint32Array(1); crypto.getRandomValues(buf);
+  return 1+(buf[0]%(curve.order-1));
+}
+function refreshKeypair(announce){
+  Qpub=ptMul(dSecret,curve.G,curve);
+  $("curveBox").textContent=
+    "Curve:  y² ≡ x³ + "+curve.a+"x + "+curve.b+"  (mod "+fmt(curve.p)+")\n"+
+    "G (generator):  "+ptStr(curve.G)+"\n"+
+    "Group order n:  "+fmt(curve.order)+"  (≈ 2^"+curve.bits+")\n"+
+    "Q (public key): "+ptStr(Qpub)+"   ← the only thing the attacker gets";
+  dInput.value=dSecret;
+  dInput.classList.toggle("secret",hidden);
+  $("levelHint").textContent="Key space: "+fmt(curve.order)+" possible private keys. BSGS needs ≈ "+fmt(Math.ceil(Math.sqrt(curve.order)))+" steps; brute force up to "+fmt(curve.order)+".";
+  $("stEta").textContent=fmt($("methodSel").value==="bsgs"?Math.ceil(Math.sqrt(curve.order)):curve.order);
+  drawPlot(INF,INF);
+  if(announce) log("New key pair: d chosen, Q = d·G computed. The solver will only be given G and Q.","dim");
+}
+function loadLevel(i){
+  curve=LEVELS[i]; stopRun(); dSecret=newRandomD(); refreshKeypair(false);
+  $("resultBox").className="result"; setPhase(1);
+  $("formulaBox").textContent="Level loaded. Q = "+ptStr(Qpub)+". Press “Crack this key” — the solver knows only G and Q.";
+  log("— "+curve.name+": p="+fmt(curve.p)+", order="+fmt(curve.order)+" —","dim");
+  drawTeachingPlots();
+}
+
+/* ================= Plot ================= */
+let allPointsCache={};
+function allPoints(c){
+  const key=c.p+"_"+c.a+"_"+c.b;
+  if(allPointsCache[key]) return allPointsCache[key];
+  const pts=[];
+  const roots=new Map();
+  for(let y=0;y<c.p;y++){ const r=mod(y*y,c.p); if(!roots.has(r)) roots.set(r,[]); roots.get(r).push(y); }
+  for(let x=0;x<c.p;x++){
+    const rhs=mod(x*x*x+c.a*x+c.b,c.p);
+    const ys=roots.get(rhs); if(ys) for(const y of ys) pts.push([x,y]);
+  }
+  allPointsCache[key]=pts; return pts;
+}
+function drawPlot(babyPt,giantPt){
+  const svg=$("plot"), c=curve, W=520,H=380,pad=26;
+  const sx=v=>pad+(v/(c.p-1))*(W-2*pad), sy=v=>H-pad-(v/(c.p-1))*(H-2*pad);
+  let s="";
+  s+='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="none"/>';
+  if(c.p<=5000){
+    const pts=allPoints(c);
+    const r=c.p<=300?3.2:(c.p<=1200?2.2:1.4);
+    for(const pt of pts) s+='<circle cx="'+sx(pt[0]).toFixed(1)+'" cy="'+sy(pt[1]).toFixed(1)+'" r="'+r+'" fill="var(--muted)" opacity="0.45"/>';
+    $("plotNote").textContent="All "+fmt(pts.length)+" points of this curve over F"+c.p+" are drawn — small enough to see the whole universe the key hides in.";
+  } else {
+    for(let i=0;i<=4;i++){ const gx=pad+i*(W-2*pad)/4, gy=pad+i*(H-2*pad)/4;
+      s+='<line x1="'+gx+'" y1="'+pad+'" x2="'+gx+'" y2="'+(H-pad)+'" stroke="var(--line)" stroke-width="1"/>';
+      s+='<line x1="'+pad+'" y1="'+gy+'" x2="'+(W-pad)+'" y2="'+gy+'" stroke="var(--line)" stroke-width="1"/>'; }
+    $("plotNote").textContent="This field has "+fmt(c.p)+" values per axis — too many points to draw. Only the key players are plotted, at their true (x, y) positions.";
+  }
+  function big(pt,fill,label){
+    if(pt===INF||!pt) return "";
+    return '<circle cx="'+sx(pt[0])+'" cy="'+sy(pt[1])+'" r="9" fill="'+fill+'" stroke="var(--panel)" stroke-width="2.5"/>'+
+           '<text x="'+Math.min(sx(pt[0])+13,W-34)+'" y="'+(sy(pt[1])-10)+'" font-size="13" font-weight="700" fill="'+fill+'">'+label+'</text>';
+  }
+  s+=big(babyPt,"var(--violet)","j·G");
+  s+=big(giantPt,"var(--pink)","Q−i·m·G");
+  s+=big(c.G,"var(--teal)","G");
+  s+=big(Qpub,"var(--amber)","Q");
+  svg.innerHTML=s;
+}
+
+/* Teaching plots: real curve + small mod curve */
+function drawTeachingPlots(){
+  /* real: y^2 = x^3 - 3x + 3 style path via sampling both branches */
+  const rp=$("realPlot"); if(!rp) return;
+  const a=-2,b=2, W=460,H=260, x0=-2.2,x1=3.2, y1=3.4;
+  const X=x=>((x-x0)/(x1-x0))*W, Y=y=>H/2-(y/y1)*(H/2-8);
+  let pos="",neg="";
+  for(let x=x0;x<=x1;x+=0.04){ const r=x*x*x+a*x+b; if(r<0) continue; const y=Math.sqrt(r);
+    pos+="M"===pos?"":""; pos+=(pos?"L":"M")+X(x).toFixed(1)+" "+Y(y).toFixed(1)+" "; neg+=(neg?"L":"M")+X(x).toFixed(1)+" "+Y(-y).toFixed(1)+" "; }
+  rp.innerHTML='<line x1="0" y1="'+(H/2)+'" x2="'+W+'" y2="'+(H/2)+'" stroke="var(--line)"/><line x1="'+X(0)+'" y1="0" x2="'+X(0)+'" y2="'+H+'" stroke="var(--line)"/>'+
+    '<path d="'+pos+'" fill="none" stroke="var(--teal)" stroke-width="2.5"/><path d="'+neg+'" fill="none" stroke="var(--teal)" stroke-width="2.5"/>'+
+    '<text x="10" y="22" font-size="13" fill="var(--muted)">y² = x³ − 2x + 2, over the real numbers</text>';
+  const mp=$("modPlot"); const c={p:233,a:1,b:4};
+  const pts=allPoints(c); const W2=460,H2=260,pad=14;
+  let s='<text x="10" y="22" font-size="13" fill="var(--muted)">y² ≡ x³ + x + 4 (mod 233) — Level 1\'s actual curve</text>';
+  for(const pt of pts){ const cx=pad+(pt[0]/232)*(W2-2*pad), cy=H2-pad-(pt[1]/232)*(H2-2*pad);
+    s+='<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="2.4" fill="var(--violet)" opacity="0.65"/>'; }
+  mp.innerHTML=s;
+}
+
+/* ================= Solver (chunked, pausable, cancellable) ================= */
+const SPEEDS={watch:{chunk:1,delay:150},slow:{chunk:12,delay:60},fast:{chunk:400,delay:0},max:{chunk:6000,delay:0}};
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+async function waitWhilePaused(id){ while(paused&&id===runId) await sleep(120); }
+
+async function runSolver(){
+  if(running) return;
+  const id=++runId; running=true; paused=false;
+  $("pauseBtn").textContent="⏸ Pause";
+  $("runBtn").disabled=true; $("pauseBtn").disabled=false; $("stopBtn").disabled=false;
+  $("resultBox").className="result";
+  const method=$("methodSel").value, speed=SPEEDS[$("speedSel").value];
+  const c=curve, target=Qpub, n=c.order;
+  const t0=performance.now(); let computeMs=0, steps=0, lastUi=0;
+  setPhase(2);
+  if(method==="brute"){
+    $("phase2Title").textContent="Walk d = 1, 2, 3, …";
+    $("phase2Text").textContent="Add G each time, compare with Q";
+    $("phase3Title").textContent="(No second phase)";
+    $("phase3Text").textContent="Brute force has no shortcut to walk";
+  } else {
+    $("phase2Title").textContent="Build baby-step table";
+    $("phase2Text").textContent="Store j·G for j = 0…m−1";
+    $("phase3Title").textContent="Walk giant steps";
+    $("phase3Text").textContent="Check Q − i·m·G against the table";
+  }
+  log("Attack started ("+(method==="bsgs"?"Baby-Step Giant-Step":"Brute force")+", "+$("speedSel").selectedOptions[0].textContent+") against Q = "+ptStr(target),"dim");
+
+  function ui(currentBaby,currentGiant,formula){
+    const now=performance.now();
+    if(now-lastUi<110 && speed.chunk>1) return;
+    lastUi=now;
+    $("stSteps").textContent=fmt(steps);
+    $("stTime").textContent=((now-t0)/1000).toFixed(1)+"s";
+    $("stRate").textContent=computeMs>5?fmt(Math.round(steps/(computeMs/1000))):"—";
+    const total=method==="bsgs"?2*Math.ceil(Math.sqrt(n)):n;
+    $("progBar").style.width=Math.min(100,100*steps/total)+"%";
+    if(formula) $("formulaBox").textContent=formula;
+    drawPlot(currentBaby,currentGiant);
+  }
+  function finish(foundD,wasStopped){
+    running=false;
+    $("runBtn").disabled=false; $("pauseBtn").disabled=true; $("stopBtn").disabled=true;
+    const elapsed=(performance.now()-t0)/1000;
+    const rate=computeMs>5?steps/(computeMs/1000):0;
+    if(speed.delay===0 && rate>measuredRate) { measuredRate=rate; renderGrowth(); }
+    $("stSteps").textContent=fmt(steps);
+    $("stTime").textContent=elapsed.toFixed(1)+"s";
+    $("stRate").textContent=rate?fmt(Math.round(rate)):"—";
+    if(foundD!==null && foundD!==undefined){
+      setPhase(4);
+      const ok=ptEq(ptMul(foundD,c.G,c),target);
+      const rb=$("resultBox"); rb.className="result show";
+      rb.innerHTML='<div class="big">🔓 Private key recovered: d = <span class="mono">'+fmt(foundD)+'</span></div>'+
+        '<p style="margin:6px 0 0">Verification: '+fmt(foundD)+'·G = '+ptStr(ptMul(foundD,c.G,c))+' — '+(ok?'<b>matches Q exactly.</b> The key is proven, not guessed.':'<b style="color:var(--red)">MISMATCH</b>')+'<br>Found in '+fmt(steps)+' point operations over '+elapsed.toFixed(2)+'s ('+fmt(Math.round(rate))+' ops/sec of pure compute). The key space was '+fmt(n)+' — the attack needed roughly its square root, as promised.</p>';
+      log("✔ MATCH — d = "+foundD+" verified: d·G = Q.","hit");
+      $("progBar").style.width="100%";
+      history.push({level:curve.name,method:method==="bsgs"?"BSGS":"Brute force",space:n,steps:steps,pred:Math.ceil(Math.sqrt(n)),time:elapsed,result:"d = "+fmt(foundD)});
+    } else if(wasStopped){
+      log("Stopped by you after "+fmt(steps)+" steps. On a real curve, stopping is the only ending available.","dim");
+      history.push({level:curve.name,method:method==="bsgs"?"BSGS":"Brute force",space:n,steps:steps,pred:Math.ceil(Math.sqrt(n)),time:elapsed,result:"stopped"});
+    }
+    renderHistory();
+  }
+
+  try{
+    if(method==="brute"){
+      let cur=INF;
+      for(let dd=1; dd<n; dd++){
+        if(id!==runId){ finish(null,true); return; }
+        await waitWhilePaused(id); if(id!==runId){ finish(null,true); return; }
+        const cs=performance.now();
+        let doneChunk=false;
+        for(let k=0;k<speed.chunk && dd<n;k++,dd++){
+          cur=ptAdd(cur,c.G,c); steps++;
+          if(ptEq(cur,target)){ computeMs+=performance.now()-cs; ui(cur,INF,"Trying d = "+fmt(dd)+" → "+fmt(dd)+"·G = "+ptStr(cur)+"  vs  Q = "+ptStr(target)); finish(dd,false); return; }
+          doneChunk=true;
+        }
+        dd--; computeMs+=performance.now()-cs;
+        if(dd%Math.max(1,Math.floor(n/12))<speed.chunk||speed.chunk===1) log("d = "+fmt(dd)+" → "+ptStr(cur)+" — no match","dim");
+        ui(cur,INF,"Trying d = "+fmt(dd)+" → "+fmt(dd)+"·G = "+ptStr(cur)+"  vs  Q = "+ptStr(target));
+        if(speed.delay) await sleep(speed.delay);
+      }
+      finish(null,false);
+    } else {
+      const m=Math.ceil(Math.sqrt(n));
+      const table=new Map();
+      let baby=INF;
+      log("m = ⌈√"+fmt(n)+"⌉ = "+fmt(m)+". Building table of "+fmt(m)+" baby steps…","baby");
+      for(let j=0;j<m;j++){
+        if(id!==runId){ finish(null,true); return; }
+        await waitWhilePaused(id); if(id!==runId){ finish(null,true); return; }
+        const cs=performance.now();
+        for(let k=0;k<speed.chunk && j<m;k++,j++){
+          if(!table.has(ptKey(baby))) table.set(ptKey(baby),j);
+          if(j===0||j===m-1||j%Math.max(1,Math.floor(m/8))===0) log("baby  j = "+fmt(j)+" → j·G = "+ptStr(baby),"baby");
+          baby=ptAdd(baby,c.G,c); steps++;
+        }
+        j--; computeMs+=performance.now()-cs;
+        ui(baby,INF,"Baby steps: storing j·G — currently j = "+fmt(j)+", point "+ptStr(ptAdd(baby,ptNeg(c.G,c),c)));
+        if(speed.delay) await sleep(speed.delay);
+      }
+      setPhase(3);
+      const stride=ptNeg(ptMul(m,c.G,c),c);
+      log("Table complete ("+fmt(table.size)+" entries). Giant-step stride = −m·G = "+ptStr(stride)+". Walking…","giant");
+      let cur=target;
+      for(let i=0;i<=m;i++){
+        if(id!==runId){ finish(null,true); return; }
+        await waitWhilePaused(id); if(id!==runId){ finish(null,true); return; }
+        const cs=performance.now();
+        let found=null;
+        for(let k=0;k<speed.chunk && i<=m;k++,i++){
+          steps++;
+          const jHit=table.get(ptKey(cur));
+          if(i===0||i%Math.max(1,Math.floor(m/8))===0) log("giant i = "+fmt(i)+" → Q − "+fmt(i)+"·m·G = "+ptStr(cur)+(jHit!==undefined?" — IN TABLE!":" — not in table"),"giant");
+          if(jHit!==undefined){ found=i*m+jHit; break; }
+          cur=ptAdd(cur,stride,c);
+        }
+        computeMs+=performance.now()-cs;
+        if(found!==null){
+          const dd=mod(found,n);
+          ui(INF,cur,"💥 Collision! Q − "+fmt(i)+"·m·G equals baby step j = "+fmt(found-i*m)+" → d = "+fmt(i)+"·"+fmt(m)+" + "+fmt(found-i*m)+" = "+fmt(dd));
+          log("💥 Collision at i = "+fmt(i)+", j = "+fmt(found-i*m)+".","hit");
+          finish(dd,false); return;
+        }
+        i--;
+        ui(INF,cur,"Giant steps: checking Q − i·m·G — currently i = "+fmt(i)+", point "+ptStr(cur));
+        if(speed.delay) await sleep(speed.delay);
+      }
+      log("Search exhausted without a match — this should not happen for a valid key pair.","hit");
+      finish(null,false);
+    }
+  }catch(err){
+    running=false; $("runBtn").disabled=false; $("pauseBtn").disabled=true; $("stopBtn").disabled=true;
+    log("Error: "+err.message,"hit");
+  }
+}
+function stopRun(){ runId++; running=false; paused=false; $("runBtn").disabled=false; $("pauseBtn").disabled=true; $("stopBtn").disabled=true; }
+
+/* ================= Growth chart & history ================= */
+function renderGrowth(){
+  const rate=measuredRate>0?measuredRate:25000;
+  const rows=[
+    {bits:16, note:"A toy — this page's neighbourhood"},
+    {bits:32, note:"A long weekend on one machine"},
+    {bits:64, note:"Serious hardware territory"},
+    {bits:128, note:"Beyond any single organisation"},
+    {bits:256, note:"secp256k1 / P-256 — real ECC"},
+  ];
+  const maxLog=Math.log10(Math.pow(2,128)/rate);
+  let bars="", tbl="";
+  for(const r of rows){
+    const steps=Math.pow(2,r.bits/2), secs=steps/rate;
+    const pct=Math.max(2,100*Math.log10(Math.max(secs,1e-9))/maxLog);
+    bars+='<div class="bar-row"><span class="mono"><b>'+r.bits+'-bit</b></span><span class="bar-track"><span class="bar-fill'+(r.bits>=128?" huge":"")+'" style="width:'+pct.toFixed(1)+'%"></span></span><span class="mono">'+fmtTime(secs)+'</span></div>';
+    tbl+="<tr><td><b>"+r.bits+"-bit</b></td><td class='mono'>2^"+r.bits+"</td><td class='mono'>≈ "+steps.toExponential(2)+"</td><td class='mono'>"+fmtTime(secs)+"</td><td>"+r.note+"</td></tr>";
+  }
+  $("growthBars").innerHTML=bars;
+  $("growthTable").innerHTML=tbl;
+  $("rateNote").textContent=measuredRate>0
+    ? "Using your measured rate: "+fmt(Math.round(measuredRate))+" point operations/sec (best full-speed run). Bars are log-scaled — equal distances mean ×10 in time. Even so, the 256-bit bar runs off any honest chart."
+    : "Using a placeholder rate of 25,000 point operations/sec (typical for this page's JavaScript). Crack a key at Full speed to replace it with your machine's real measured rate. Bars are log-scaled — equal distances mean ×10 in time.";
+}
+function renderHistory(){
+  if(!history.length) return;
+  $("historyBody").innerHTML=history.map(h=>"<tr><td>"+h.level+"</td><td>"+h.method+"</td><td class='mono'>"+fmt(h.space)+"</td><td class='mono'>"+fmt(h.steps)+"</td><td class='mono'>"+fmt(h.pred)+"</td><td class='mono'>"+h.time.toFixed(2)+"s</td><td class='mono'>"+h.result+"</td></tr>").join("");
+}
+
+/* ================= Events ================= */
+levelSel.addEventListener("change",()=>loadLevel(+levelSel.value));
+$("methodSel").addEventListener("change",()=>{ setPhase(1); refreshKeypair(false);
+  $("formulaBox").textContent=$("methodSel").value==="brute"
+    ? "Brute force will try d = 1, 2, 3, … one addition at a time. On Level 4+ you'll feel why nobody does this."
+    : "BSGS will build a √n table, then stride. Press “Crack this key”.";
+});
+$("randomBtn").addEventListener("click",()=>{ stopRun(); dSecret=newRandomD(); setPhase(1); $("resultBox").className="result"; refreshKeypair(true); });
+$("applyBtn").addEventListener("click",()=>{
+  stopRun();
+  let v=Math.floor(+dInput.value);
+  if(!(v>=1&&v<curve.order)){ log("d must be between 1 and "+fmt(curve.order-1)+" for this curve.","hit"); dInput.value=dSecret; return; }
+  dSecret=v; setPhase(1); $("resultBox").className="result"; refreshKeypair(true);
+});
+$("peekBtn").addEventListener("click",()=>{ hidden=!hidden; dInput.classList.toggle("secret",hidden); $("peekBtn").textContent=hidden?"Show d":"Hide d"; });
+$("runBtn").addEventListener("click",runSolver);
+$("pauseBtn").addEventListener("click",()=>{ paused=!paused; $("pauseBtn").textContent=paused?"▶ Resume":"⏸ Pause"; if(!paused) log("Resumed.","dim"); });
+$("stopBtn").addEventListener("click",()=>{ stopRun(); log("Stop requested.","dim"); });
+
+/* WebGPU detection — honest status only; the teaching solver is CPU */
+(async function(){
+  const chip=$("gpuChip");
+  try{
+    if(!navigator.gpu){ chip.innerHTML="Engine: <b>CPU (JavaScript)</b> · WebGPU not available in this browser"; return; }
+    const adapter=await navigator.gpu.requestAdapter();
+    if(!adapter){ chip.innerHTML="Engine: <b>CPU (JavaScript)</b> · WebGPU present, no adapter (eGPU not exposed)"; return; }
+    let name="";
+    if(adapter.requestAdapterInfo){ try{ const info=await adapter.requestAdapterInfo(); name=info.description||info.device||""; }catch(e){} }
+    chip.innerHTML="Engine: <b>CPU (JavaScript)</b> · WebGPU detected"+(name?": "+name:"")+" — see §4 for how a GPU attack would use it";
+  }catch(e){ chip.innerHTML="Engine: <b>CPU (JavaScript)</b> · WebGPU check failed"; }
+})();
+
+/* ================= Quantum module — real statevector simulator ================= */
+/* Complex statevectors as parallel Float64Arrays. Qubit 0 = least-significant bit. */
+function svNew(n){ const s=1<<n; return {n:n,size:s,re:new Float64Array(s),im:new Float64Array(s)}; }
+function svBasis(n,idx){ const s=svNew(n); s.re[idx]=1; return s; }
+function svGate(sv,qubit,m){ /* m = [a,b,c,d] complex pairs [[re,im]x4] row-major */
+  const step=1<<qubit;
+  for(let base=0;base<sv.size;base+=step*2){
+    for(let off=0;off<step;off++){
+      const i0=base+off,i1=i0+step;
+      const a0r=sv.re[i0],a0i=sv.im[i0],a1r=sv.re[i1],a1i=sv.im[i1];
+      sv.re[i0]=m[0][0]*a0r-m[0][1]*a0i + m[1][0]*a1r-m[1][1]*a1i;
+      sv.im[i0]=m[0][0]*a0i+m[0][1]*a0r + m[1][0]*a1i+m[1][1]*a1r;
+      sv.re[i1]=m[2][0]*a0r-m[2][1]*a0i + m[3][0]*a1r-m[3][1]*a1i;
+      sv.im[i1]=m[2][0]*a0i+m[2][1]*a0r + m[3][0]*a1i+m[3][1]*a1r;
+    }
+  }
+}
+function svCNOT(sv,ctrl,targ){
+  for(let i=0;i<sv.size;i++){
+    if((i>>ctrl)&1 && !((i>>targ)&1)){
+      const j=i|(1<<targ);
+      const tr=sv.re[i],ti=sv.im[i]; sv.re[i]=sv.re[j]; sv.im[i]=sv.im[j]; sv.re[j]=tr; sv.im[j]=ti;
+    }
+  }
+}
+function svSample(sv){
+  let r=Math.random(),acc=0;
+  for(let i=0;i<sv.size;i++){ acc+=sv.re[i]*sv.re[i]+sv.im[i]*sv.im[i]; if(r<=acc) return i; }
+  return sv.size-1;
+}
+function svCollapse(sv,idx){ sv.re.fill(0); sv.im.fill(0); sv.re[idx]=1; }
+const GATE_H=[[Math.SQRT1_2,0],[Math.SQRT1_2,0],[Math.SQRT1_2,0],[-Math.SQRT1_2,0]];
+const GATE_X=[[0,0],[1,0],[1,0],[0,0]];
+const GATE_Z=[[1,0],[0,0],[0,0],[-1,0]];
+function fmtC(re,im){ const a=Math.abs(re)<0.0005?0:re,b=Math.abs(im)<0.0005?0:im; if(b===0) return a.toFixed(3); return a.toFixed(3)+(b<0?"−":"+")+Math.abs(b).toFixed(3)+"i"; }
+
+/* --- A: one qubit --- */
+let q1=svBasis(1,0), q1Counts=[0,0];
+function q1Render(){
+  const ar=q1.re[0],ai=q1.im[0],br=q1.re[1],bi=q1.im[1];
+  const p0=ar*ar+ai*ai, p1=br*br+bi*bi;
+  $("q1State").textContent="|ψ⟩ = ("+fmtC(ar,ai)+")|0⟩ + ("+fmtC(br,bi)+")|1⟩";
+  $("p0Bar").style.width=(p0*100)+"%"; $("p1Bar").style.width=(p1*100)+"%";
+  $("p0Txt").textContent=Math.round(p0*100)+"%"; $("p1Txt").textContent=Math.round(p1*100)+"%";
+  /* Bloch vector */
+  const bx=2*(ar*br+ai*bi), bz=p0-p1;
+  const cx=80,cy=80,R=56;
+  const ex=cx+bx*R, ey=cy-bz*R;
+  $("blochSvg").innerHTML='<circle cx="80" cy="80" r="58" fill="var(--panel2)" stroke="var(--line)" stroke-width="1.5"/>'+
+    '<ellipse cx="80" cy="80" rx="58" ry="18" fill="none" stroke="var(--line)"/>'+
+    '<line x1="80" y1="14" x2="80" y2="146" stroke="var(--line)"/>'+
+    '<text x="86" y="24" font-size="12" font-weight="700" fill="var(--ink)">|0⟩</text>'+
+    '<text x="86" y="146" font-size="12" font-weight="700" fill="var(--ink)">|1⟩</text>'+
+    '<line x1="80" y1="80" x2="'+ex.toFixed(1)+'" y2="'+ey.toFixed(1)+'" stroke="var(--violet)" stroke-width="3.5"/>'+
+    '<circle cx="'+ex.toFixed(1)+'" cy="'+ey.toFixed(1)+'" r="6" fill="var(--violet)"/>'+
+    '<text x="8" y="156" font-size="10.5" fill="var(--muted)">Bloch sphere (front view)</text>';
+  const tot=q1Counts[0]+q1Counts[1];
+  $("cnt0").textContent=q1Counts[0]; $("cnt1").textContent=q1Counts[1];
+  $("cnt0Bar").style.width=(tot?100*q1Counts[0]/tot:0)+"%";
+  $("cnt1Bar").style.width=(tot?100*q1Counts[1]/tot:0)+"%";
+}
+function q1Measure(times){
+  for(let t=0;t<times;t++){
+    const idx=svSample(q1); q1Counts[idx]++;
+    if(t===times-1){ svCollapse(q1,idx); $("q1Msg").textContent="Last measurement: "+idx+" — the state collapsed to |"+idx+"⟩. Earlier superposed amplitudes are gone; that is why you cannot “read out all answers at once.”"; }
+  }
+  q1Render();
+}
+$("qReset").addEventListener("click",()=>{ q1=svBasis(1,0); $("q1Msg").textContent="State: definitely 0. Apply H to create superposition."; q1Render(); });
+$("qH").addEventListener("click",()=>{ svGate(q1,0,GATE_H); $("q1Msg").textContent="Hadamard applied. Check the probabilities — and the Bloch arrow halfway between the poles."; q1Render(); });
+$("qX").addEventListener("click",()=>{ svGate(q1,0,GATE_X); $("q1Msg").textContent="X applied: |0⟩ and |1⟩ amplitudes swapped."; q1Render(); });
+$("qZ").addEventListener("click",()=>{ svGate(q1,0,GATE_Z); $("q1Msg").textContent="Z applied: probabilities unchanged, but the |1⟩ amplitude flipped sign — phase matters, and interference uses it."; q1Render(); });
+$("qMeas1").addEventListener("click",()=>q1Measure(1));
+$("qMeas100").addEventListener("click",()=>{ /* each shot re-prepares from the pre-measurement state, as a real experiment would */
+  const savedRe=Float64Array.from(q1.re), savedIm=Float64Array.from(q1.im);
+  for(let t=0;t<100;t++){ const idx=svSample(q1); q1Counts[idx]++; q1.re.set(savedRe); q1.im.set(savedIm); }
+  $("q1Msg").textContent="100 shots, each re-prepared in the same state before measuring (the standard way to estimate probabilities). Compare the histogram with |α|² and |β|² above.";
+  q1Render();
+});
+$("qClearHist").addEventListener("click",()=>{ q1Counts=[0,0]; q1Render(); });
+q1Render();
+
+/* --- B: Bell state --- */
+let bell=null, bellCounts={"00":0,"01":0,"10":0,"11":0};
+function bellRender(){
+  if(!bell){ $("bellState").textContent="Press “Build Bell state” to run H + CNOT on |00⟩."; $("bellProbs").innerHTML=""; return; }
+  const labels=["00","01","10","11"]; let txt="|Φ⁺⟩ amplitudes:  ", bars="";
+  labels.forEach((lb,i)=>{
+    const p=bell.re[i]*bell.re[i]+bell.im[i]*bell.im[i];
+    txt+=lb+": "+fmtC(bell.re[i],bell.im[i])+"   ";
+    bars+='<div class="prob-row"><span class="mono"><b>|'+lb+'⟩</b></span><span class="prob-track"><span class="prob-fill" style="width:'+(p*100)+'%"></span></span><span class="mono">'+Math.round(p*100)+'%</span></div>';
+  });
+  $("bellState").textContent=txt;
+  $("bellProbs").innerHTML=bars;
+  document.querySelectorAll("[data-bell]").forEach(el=>{ el.textContent=bellCounts[el.dataset.bell]; });
+}
+$("bellBuild").addEventListener("click",()=>{
+  bell=svBasis(2,0); svGate(bell,0,GATE_H); svCNOT(bell,0,1);
+  $("bellMsg").textContent="Bell state built with a real 4-amplitude statevector: H on q₀, then CNOT. Now measure it many times.";
+  bellRender();
+});
+$("bellMeas").addEventListener("click",()=>{
+  if(!bell){ $("bellMsg").textContent="Build the Bell state first."; return; }
+  for(let t=0;t<200;t++){ const idx=svSample(bell); bellCounts[["00","01","10","11"][idx]]++; }
+  const tot=Object.values(bellCounts).reduce((a,b)=>a+b,0);
+  $("bellMsg").textContent="After "+fmt(tot)+" shots: 00 and 11 split the counts, 01 and 10 are exactly zero — not rare, forbidden by the state itself. The two bits are perfectly correlated even though each alone is 50/50. That correlation-without-a-local-state is entanglement.";
+  bellRender();
+});
+$("bellReset").addEventListener("click",()=>{ bell=null; bellCounts={"00":0,"01":0,"10":0,"11":0}; $("bellMsg").textContent="No measurements yet."; bellRender(); });
+bellRender();
+
+/* --- C: tiny Shor — 3 counting + 4 work qubits = 128 amplitudes --- */
+let shorMarginal=null;
+function shorLog(msg,cls){
+  const box=$("shorLog"); const div=document.createElement("div");
+  if(cls) div.className=cls; div.textContent=msg; box.appendChild(div); box.scrollTop=box.scrollHeight;
+}
+function shorSetStep(n){
+  document.querySelectorAll("#shorSteps .qstep").forEach(el=>{
+    const s=+el.dataset.s; el.classList.toggle("active",s===n); el.classList.toggle("done",s<n);
+  });
+}
+function runShor(){
+  $("shorLog").innerHTML=""; $("shorResult").className="result"; shorSetStep(1);
+  const NC=3, NW=4, SIZE=1<<(NC+NW); /* counting bits are the high bits: index = (x<<NW)|y */
+  const re=new Float64Array(SIZE), im=new Float64Array(SIZE);
+  re[0]=1;
+  /* Step 1: H on each counting qubit (bits NW..NW+NC-1) */
+  for(let q=NW;q<NW+NC;q++){
+    const step=1<<q;
+    for(let base=0;base<SIZE;base+=step*2) for(let off=0;off<step;off++){
+      const i0=base+off,i1=i0+step, a=re[i0],b=re[i1];
+      re[i0]=(a+b)*Math.SQRT1_2; re[i1]=(a-b)*Math.SQRT1_2;
+    }
+  }
+  shorLog("Step 1 — H⊗3: counting register is a uniform superposition of x = 0…7 (amplitude 1/√8 each), work register |0⟩.","baby");
+  /* Step 2: modular exponentiation as a permutation (x,y) -> (x, y XOR f(x)), f(x)=7^x mod 15 */
+  const f=[]; let v=1; for(let x=0;x<8;x++){ f.push(v); v=(v*7)%15; }
+  shorLog("f(x) = 7^x mod 15 = ["+f.join(", ")+"] — repeats every 4: the hidden period r = 4.","dim");
+  const re2=new Float64Array(SIZE), im2=new Float64Array(SIZE);
+  for(let x=0;x<8;x++) for(let y=0;y<16;y++){
+    const src=(x<<NW)|y, dst=(x<<NW)|(y^f[x]);
+    re2[dst]=re[src]; im2[dst]=im[src];
+  }
+  re.set(re2); im.set(im2);
+  shorSetStep(2);
+  shorLog("Step 2 — mod-exp applied to all 128 amplitudes: counting and work registers are now entangled. Measuring now would give a random x — the period is still hidden.","giant");
+  /* Step 3: inverse QFT on the counting register, per work value */
+  const N=8;
+  for(let y=0;y<16;y++){
+    const vr=[],vi=[];
+    for(let x=0;x<N;x++){ vr.push(re[(x<<NW)|y]); vi.push(im[(x<<NW)|y]); }
+    for(let k=0;k<N;k++){
+      let sr=0,si=0;
+      for(let x=0;x<N;x++){
+        const ang=-2*Math.PI*x*k/N, c=Math.cos(ang), s=Math.sin(ang);
+        sr+=vr[x]*c-vi[x]*s; si+=vr[x]*s+vi[x]*c;
+      }
+      re[(k<<NW)|y]=sr/Math.sqrt(N); im[(k<<NW)|y]=si/Math.sqrt(N);
+    }
+  }
+  shorSetStep(3);
+  shorMarginal=new Float64Array(N);
+  for(let k=0;k<N;k++) for(let y=0;y<16;y++){ const i=(k<<NW)|y; shorMarginal[k]+=re[i]*re[i]+im[i]*im[i]; }
+  let chart="";
+  for(let k=0;k<N;k++){
+    const p=shorMarginal[k];
+    chart+='<div class="prob-row"><span class="mono"><b>y='+k+'</b></span><span class="prob-track"><span class="prob-fill '+(p>0.01?"":"teal")+'" style="width:'+(p*100)+'%"></span></span><span class="mono">'+(p*100).toFixed(1)+'%</span></div>';
+  }
+  $("shorChart").innerHTML=chart+'<p class="hint">Only y ∈ {0, 2, 4, 6} survive — spacing 2 = 8/r. Every other y cancelled by destructive interference. That cancellation, not “reading all answers”, is the quantum trick.</p>';
+  shorLog("Step 3 — inverse QFT done. Probability concentrated exactly on y = 0, 2, 4, 6 (25% each).","hit");
+  shorSetStep(4);
+  shorMeasureOnce(true);
+}
+function shorMeasureOnce(first){
+  if(!shorMarginal){ shorLog("Run the demo first — there is no post-QFT state to measure yet.","hit"); return; }
+  let r=Math.random(),acc=0,y=0;
+  for(let k=0;k<8;k++){ acc+=shorMarginal[k]; if(r<=acc){ y=k; break; } }
+  shorLog("Measured y = "+y+" (binary "+y.toString(2).padStart(3,"0")+").","giant");
+  if(y===0){ shorLog("y = 0 carries no period information — a real run just repeats. Measure again.","dim"); return; }
+  /* continued-fraction style recovery for denominator of y/8 */
+  let num=y, den=8; const g0=(()=>{let a=num,b=den; while(b){[a,b]=[b,a%b];} return a;})();
+  num/=g0; den/=g0;
+  let period=den;
+  const powmod=(e)=>{ let vv=1; for(let i=0;i<e;i++) vv=(vv*7)%15; return vv; };
+  while(period<15 && powmod(period)!==1) period+=den;
+  shorLog("y/8 reduces to "+num+"/"+den+" → candidate period r = "+period+". Check: 7^"+period+" mod 15 = "+powmod(period)+".","dim");
+  if(powmod(period)===1 && period%2===0){
+    const half=powmod(period/2);
+    const gcd=(a,b)=>{ while(b){[a,b]=[b,a%b];} return a; };
+    const f1=gcd(half-1,15), f2=gcd(half+1,15);
+    const rb=$("shorResult"); rb.className="result show";
+    rb.innerHTML='<div class="big">✔ 15 = '+f1+' × '+f2+'</div><p style="margin:6px 0 0">Period r = '+period+' recovered from the measurement, then purely classical maths finished it: 7<sup>'+(period/2)+'</sup> = '+half+', gcd('+(half-1)+', 15) = '+f1+' and gcd('+(half+1)+', 15) = '+f2+'. Verification: '+f1+' × '+f2+' = 15. The quantum part found a <b>period</b> — it never searched the factors.</p>';
+    shorLog("✔ Factors recovered: 15 = "+f1+" × "+f2+". Same skeleton, bigger registers: that is Shor for RSA and for ECDLP.","hit");
+  }
+}
+$("shorRun").addEventListener("click",runShor);
+$("shorMeasure").addEventListener("click",()=>shorMeasureOnce(false));
+shorLog("Ready. This runs a genuine 7-qubit statevector simulation (128 complex amplitudes) — the same arithmetic a quantum computer performs, stored classically at exponential cost. See panel D for why that cost matters.","dim");
+
+/* --- D: simulator wall --- */
+function fmtBytes(bytes){
+  if(bytes<1024) return bytes.toLocaleString()+" B";
+  const units=["KB","MB","GB","TB","PB","EB","ZB","YB"]; let u=-1,v=bytes;
+  do{ v/=1024; u++; }while(v>=1024&&u<units.length-1);
+  return (v>=100?v.toFixed(0):v.toFixed(1))+" "+units[u];
+}
+function wallRender(){
+  const n=+$("wallRange").value;
+  $("wallN").textContent=n;
+  const amps=1n<<BigInt(n), bytes=amps*16n;
+  $("wallAmps").textContent=amps.toLocaleString("en-US")+" amplitudes";
+  $("wallMem").textContent="Memory: "+fmtBytes(Number(bytes>BigInt(Number.MAX_SAFE_INTEGER)?bytes:bytes))+" ("+bytes.toLocaleString("en-US")+" bytes at 16 B per complex amplitude)";
+  let verdict;
+  if(n<=15) verdict="A laptop laughs at this. Add qubits and keep watching.";
+  else if(n<=24) verdict="Still fine — megabytes. This is why classroom simulators feel easy at first.";
+  else if(n<=30) verdict="Gigabytes. A high-end laptop is now spending most of its RAM just holding the state — before doing any maths with it.";
+  else if(n<=38) verdict="Terabytes. No desktop holds this; you are into serious cluster territory, for a simulation that gives zero speedup.";
+  else if(n<=45) verdict="Petabytes and beyond. Effectively infeasible — and a real 256-qubit Shor register is incomparably further away than this slider even reaches.";
+  else verdict="Astronomical. Storing this state is not an engineering problem any more; it is a physics problem. The simulator has died — which was the point.";
+  $("wallVerdict").textContent=verdict;
+}
+$("wallRange").addEventListener("input",wallRender);
+wallRender();
+
+/* Init */
+dSecret=newRandomD();
+refreshKeypair(false);
+setPhase(1);
+drawTeachingPlots();
+renderGrowth();
+log("Welcome. Level 1's whole key space is 257 keys — the solver will find d in a few dozen steps. Watch it, then climb.","dim");
+log("Q (public) = "+ptStr(Qpub)+" · G = "+ptStr(curve.G)+" · the solver gets only these.","dim");
+</script>
+</body>
+</html>
