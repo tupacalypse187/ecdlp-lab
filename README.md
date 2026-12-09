@@ -65,11 +65,14 @@ The growth section turns your own measured solving rate into log scale time esti
 
 ## 🖥️ GPU Piece: CPU vs GPU Race
 
-A browser cannot reach the RTX 3060 12 GB eGPU attached to the lab host (aix1pro), so the GPU piece runs natively on that host. Status: in progress. The design and source live in the [gpu folder](gpu/README.md).
+A browser cannot reach the RTX 3060 12 GB eGPU attached to the lab host (aix1pro), so the GPU piece runs natively on that host. Status: complete, measured on aix1pro on 2026-12-09, with every recovered key verified by recomputing `d * G` and matching it against `Q`. The design, source, and full write-up live in the [gpu folder](gpu/README.md), and the complete measured table is in [gpu/RESULTS.md](gpu/RESULTS.md).
 
 - Both solvers use the same algorithm (incremental search) for an honest comparison.
-- The CPU solver is a single threaded C program; the GPU solver runs an OpenCL kernel on the RTX 3060.
-- Verified results (key sizes, times, operations per second, speedup) will be added to the gpu folder when the verified run lands. No numbers are published before they are measured and checked.
+- The CPU solver is a single threaded C program: about 18.9 million candidates per second.
+- The GPU solver runs on the RTX 3060 via OpenCL, not CUDA: aix1pro has no CUDA toolkit (`nvcc`) installed, and nothing was installed for this project, so the GPU kernel uses the OpenCL runtime that ships inside the NVIDIA driver. It sustains about 4.71 billion candidates per second, roughly 250x the single CPU thread's throughput.
+- Headline result at 32 bit: CPU 209.08 s vs GPU 0.91 s, about 229x faster on time.
+- The GPU went on to recover a 40 bit key in 175.04 s. The CPU times for 36 and 40 bit were not run; the roughly 33 minute and roughly 12 hour figures in the results table are labelled extrapolations from the measured CPU rate, not measurements.
+- The 256 bit figures are also labelled extrapolations only: even at 4.71 billion candidates per second, brute force would take roughly 3.9 x 10^59 years, and a Pollard rho attack roughly 2.3 x 10^21 years. The GPU's advantage buys back only about 8 bits.
 
 ## ⚛️ Quantum Module
 
@@ -109,7 +112,7 @@ The deck at [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) (
 | --- | --- |
 | [web/index.html](web/index.html) | The ECDLP Lab web app, single file build |
 | [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) | The teaching slide deck |
-| [gpu/](gpu/README.md) | CPU vs GPU race: design note, solver source, results when verified |
+| [gpu/](gpu/README.md) | CPU vs GPU race: design note, solver source, measured results in [gpu/RESULTS.md](gpu/RESULTS.md), and raw run output |
 | [ARTIFACTS.md](ARTIFACTS.md) | Artifact manifest with sizes and SHA-256 checksums |
 
 ## 🛡️ Safety And Education Note

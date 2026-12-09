@@ -17,7 +17,7 @@ node_modules/
 *.out
 a.out
 cpu_solver
-targets.json
+/targets.json
 dist/
 build/
 

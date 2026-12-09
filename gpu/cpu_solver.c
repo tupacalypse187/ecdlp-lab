@@ -93,8 +93,7 @@ static Jac jac_mixed_add(Jac a, uint64_t x2, uint64_t y2) {
     Jac r;
     r.X = modsub(modsub(modmul(r_, r_), J), moddbl(V));
     r.Y = modsub(modmul(r_, modsub(V, r.X)), moddbl(modmul(a.Y, J)));
-    uint64_t zh = modadd(a.Z, H);
-    r.Z = modmul(modsub(modsub(modmul(zh, zh), Z1Z1), HH), H);
+    r.Z = modmul(moddbl(a.Z), H);   // ((Z+1)^2 - Z^2 - 1) * H = 2*Z*H
     return r;
 }
 
@@ -165,7 +164,16 @@ int main(int argc, char **argv) {
         // Generator order check on the untimed path: q*G must be infinity.
         Aff G = {GX, GY, false};
         if (!aff_mul(QORD, G).inf) { printf("SELFTEST FAIL order\n"); return 1; }
-        printf("SELFTEST OK (modmul x1000000, q*G = infinity)\n");
+        // Incremental walk check: 100000 mixed additions must land on
+        // the same point as the independent affine scalar multiplication.
+        Jac W = {GX, GY, 1};
+        for (int i = 1; i < 100000; i++) W = jac_mixed_add(W, GX, GY);
+        Aff want = aff_mul(100000, G);
+        if (!jac_eq_affine(W, want.x, want.y)) {
+            printf("SELFTEST FAIL walk\n"); return 1;
+        }
+        printf("SELFTEST OK (modmul x1000000, q*G = infinity, "
+               "mixed-add walk x100000)\n");
         return 0;
     }
     if (argc != 3) {

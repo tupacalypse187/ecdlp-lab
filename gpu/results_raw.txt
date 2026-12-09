@@ -1,0 +1,22 @@
+=== 24 bits  Q=(29795675990261,31784988034819) ===
+-- CPU --
+{"solver":"cpu","found":13216001,"seconds":0.8842,"candidates":13216001,"per_sec":14947276,"verified":true}
+-- GPU --
+{"solver": "gpu-opencl", "device": "NVIDIA GeForce RTX 3060", "found": 13216001, "seconds": 0.1183, "candidates_examined": 536870912, "per_sec": 4538435556, "verified": true}
+=== 28 bits  Q=(13266517832058,9797774120214) ===
+-- CPU --
+{"solver":"cpu","found":234760608,"seconds":12.4575,"candidates":234760608,"per_sec":18844918,"verified":true}
+-- GPU --
+{"solver": "gpu-opencl", "device": "NVIDIA GeForce RTX 3060", "found": 234760608, "seconds": 0.1136, "candidates_examined": 536870912, "per_sec": 4725328935, "verified": true}
+=== 32 bits  Q=(6741298130237,3067183008591) ===
+-- CPU --
+{"solver":"cpu","found":3943793114,"seconds":209.0831,"candidates":3943793114,"per_sec":18862327,"verified":true}
+-- GPU --
+{"solver": "gpu-opencl", "device": "NVIDIA GeForce RTX 3060", "found": 3943793114, "seconds": 0.9125, "candidates_examined": 4294967296, "per_sec": 4706571091, "verified": true}
+=== 36 bits  Q=(18438516839825,11454087594168) ===
+-- GPU --
+{"solver": "gpu-opencl", "device": "NVIDIA GeForce RTX 3060", "found": 37774007603, "seconds": 8.0961, "candidates_examined": 38117834752, "per_sec": 4708199283, "verified": true}
+=== 40 bits  Q=(28473324668108,17725224181430) ===
+-- GPU --
+{"solver": "gpu-opencl", "device": "NVIDIA GeForce RTX 3060", "found": 815057300673, "seconds": 175.0429, "candidates_examined": 815506915328, "per_sec": 4658898396, "verified": true}
+ALL DONE

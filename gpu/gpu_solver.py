@@ -13,8 +13,11 @@ then repeatedly adds the step point S = nthreads*G (mixed Jacobian +
 affine addition, no inversion per step) and compares against Q in
 Jacobian coordinates. Across all threads a chunk examines
 nthreads*iters consecutive candidates, exactly like the CPU walking
-upward, only in parallel. The reported rate uses the same definition
-as the CPU solver: recovered d / wall time.
+upward, only in parallel. Rate definitions differ in one honest way:
+the CPU stops the instant it finds d, so its rate is d / time. A GPU
+kernel launch always runs every thread for all its iterations, so the
+GPU rate is (full chunks executed x chunk size) / time, the number of
+candidates actually processed. Both are labelled in the output.
 
 Curve: y^2 = x^3 + 1 over Fp, p = 2^45 - 1581, q = 2932031007271.
 Modular multiplication folds a 128-bit product using 2^45 = 1581 (mod p),
@@ -91,8 +94,7 @@ static Jac jac_mixed_add(Jac a, ulong x2, ulong y2){
     Jac r;
     r.X = modsub(modsub(modmul(rr, rr), J), modadd(V, V));
     r.Y = modsub(modmul(rr, modsub(V, r.X)), modadd(modmul(a.Y, J), modmul(a.Y, J)));
-    ulong zh = modadd(a.Z, H);
-    r.Z = modmul(modsub(modsub(modmul(zh, zh), Z1Z1), HH), H);
+    r.Z = modmul(modadd(a.Z, a.Z), H);
     return r;
 }
 
@@ -151,6 +153,12 @@ __kernel void test_scalmul(__global const ulong *es, __global ulong *out){
     uint i = get_global_id(0);
     Jac R = scalar_mul_G(es[i]);
     out[3*i] = R.X; out[3*i+1] = R.Y; out[3*i+2] = R.Z;
+}
+
+__kernel void test_walk(uint n, __global ulong *out){
+    Jac R = {GX, GY, 1};
+    for (uint i = 1; i < n; i++) R = jac_mixed_add(R, GX, GY);
+    out[0] = R.X; out[1] = R.Y; out[2] = R.Z;
 }
 
 __kernel void search(ulong Qx, ulong Qy, ulong Sx, ulong Sy,
@@ -319,7 +327,19 @@ def selftest(gpu):
             z2 = pow(Z, -2, p)
             assert (X * z2) % p == want[0] and (Y * pow(Z, -3, p)) % p == want[1], \
                 f"scalarmul mismatch at e={e}"
-    print(f"SELFTEST OK on {gpu.name}: modmul x{n}, scalarmul x{len(es)} "
+    # Mixed-addition walk: 100000 incremental steps must match Python.
+    OW = (cl_ulong * 3)()
+    bw = gpu.buffer(24)
+    kw = gpu.kernel("test_walk")
+    set_args(kw, [(100000, "uint"), (bw, "buf")])
+    gpu.run(kw, 1)
+    gpu.read(bw, OW)
+    want = mul(100000, (GX, GY))
+    assert OW[2] != 0
+    assert (OW[0] * pow(OW[2], -2, p)) % p == want[0]
+    assert (OW[1] * pow(OW[2], -3, p)) % p == want[1]
+    print(f"SELFTEST OK on {gpu.name}: modmul x{n}, scalarmul x{len(es)}, "
+          f"mixed-add walk x100000, "
           f"(incl. (q-1)*G; q*G = infinity is checked in verify_curve.py "
           f"and the CPU self-test)")
 
@@ -332,6 +352,7 @@ def search(gpu, qx, qy, threads, iters, max_seconds=3600):
     outbuf = gpu.buffer(8)
     chunk = threads * iters
     base = 1
+    chunks = 0
     t0 = time.perf_counter()
     while True:
         zero = (cl_uint * 1)(0)
@@ -341,12 +362,16 @@ def search(gpu, qx, qy, threads, iters, max_seconds=3600):
                         (base, "ulong"), (iters, "uint"),
                         (flagbuf, "buf"), (outbuf, "buf")])
         gpu.run(kern, threads)
+        chunks += 1
         flag = (cl_uint * 1)()
         gpu.read(flagbuf, flag)
         if flag[0]:
             out = (cl_ulong * 1)()
             gpu.read(outbuf, out)
-            return out[0], time.perf_counter() - t0
+            # A kernel launch runs every thread for all its iterations,
+            # so the candidates actually processed are the full chunks
+            # executed, not just d. That is the honest throughput basis.
+            return out[0], time.perf_counter() - t0, chunks * chunk
         base += chunk
         if time.perf_counter() - t0 > max_seconds:
             raise TimeoutError(f"not found below {base} in {max_seconds}s")
@@ -367,12 +392,14 @@ def main():
     selftest(gpu)
     if args.selftest_only:
         return
-    d, dt = search(gpu, args.qx, args.qy, args.threads, args.iters)
+    d, dt, examined = search(gpu, args.qx, args.qy, args.threads,
+                             args.iters)
     chk = mul(d, (GX, GY))
     verified = chk == (args.qx, args.qy)
     print(json.dumps({"solver": "gpu-opencl", "device": gpu.name,
                       "found": d, "seconds": round(dt, 4),
-                      "candidates": d, "per_sec": round(d / dt),
+                      "candidates_examined": examined,
+                      "per_sec": round(examined / dt),
                       "verified": verified}))
     sys.exit(0 if verified else 1)
 
