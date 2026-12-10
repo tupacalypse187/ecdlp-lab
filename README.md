@@ -12,6 +12,7 @@ An interactive teaching lab that solves and reverses the elliptic curve discrete
 - [The Growth Ladder](#-the-growth-ladder)
 - [GPU Piece: CPU vs GPU Race](#-gpu-piece-cpu-vs-gpu-race)
 - [Quantum Module](#-quantum-module)
+- [ML-KEM: The Post-Quantum Answer](#-ml-kem-the-post-quantum-answer)
 - [Running The Web App](#-running-the-web-app)
 - [Teaching With The Slide Deck](#-teaching-with-the-slide-deck)
 - [Repo Layout](#-repo-layout)
@@ -86,17 +87,25 @@ Content:
 - The simulator wall: a simulator is a classical program storing 2^n amplitudes, so it dies exponentially itself and gives zero speedup. Demonstrating the mechanics is not the same as having a quantum computer.
 - The honest reality check: breaking real 256 bit ECC needs a few thousand error corrected (logical) qubits, likely millions of physical qubits, which does not exist yet. The present day risk is harvest now, decrypt later, answered by the NIST post quantum standards ML-KEM and ML-DSA. Grover's algorithm only halves symmetric security, so AES-256 stays safe.
 
+## 🔑 ML-KEM: The Post-Quantum Answer
+
+Status: included. The ML-KEM module is section 6 of the web app, and the slide deck carries three ML-KEM slides (slides 14 to 16).
+
+The lab closes with ML-KEM, the NIST FIPS 203 key encapsulation mechanism that replaces elliptic curve key establishment. The honest term is post-quantum **resistant**, not proven quantum-proof: no proof says a quantum computer can never break it, but its security rests on the Module-LWE problem, reductions to hard lattice problems, and sustained cryptanalysis. Shor's algorithm needs a hidden period, which ECDLP has and Module-LWE has no known version of, so the best known attacks remain exponential lattice reduction rather than a polynomial quantum collapse.
+
+The app simulation shows the whole trick at toy scale: with noise off, `t = A * s` falls to Gaussian elimination; with a small error added, `t = A * s + e (mod q)` hides the small secret, while the legitimate receiver cancels the large terms and rounds away a small residual. The full guide, including a Python-verified worked example, the FIPS 203 parameter table, and everything the toy omits, is in [docs/ML-KEM.md](docs/ML-KEM.md). The toy is not secure; production ML-KEM belongs in a vetted library, commonly deployed in hybrid with elliptic curves.
+
 ## 🌐 Running The Web App
 
 1. Open [web/index.html](web/index.html) in any modern browser. It is a single self contained file; there is no build step and nothing to install.
 2. Pick a level, generate or set a private key, and run a solver.
 3. Start with Level 1 in Watch me mode, then climb levels in fast mode and compare times in the growth section.
 
-Note: the file in this repo is the current build of the app, including the quantum module in section 5. See [ARTIFACTS.md](ARTIFACTS.md) for the file manifest and checksums used to verify replacements.
+Note: the file in this repo is the current build of the app, including the quantum module in section 5 and the ML-KEM module in section 6. See [ARTIFACTS.md](ARTIFACTS.md) for the file manifest and checksums used to verify replacements.
 
 ## 🎓 Teaching With The Slide Deck
 
-The deck at [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) (13 slides, including 3 quantum slides at the end) pairs with the app:
+The deck at [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) (16 slides, including 3 quantum slides and 3 ML-KEM slides at the end) pairs with the app:
 
 | Segment | Slides cover | Live demo in the app |
 | --- | --- | --- |
@@ -105,6 +114,7 @@ The deck at [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) (
 | The attacks | Brute force, Baby-Step Giant-Step, Pollard's rho | Run both solvers on the same key |
 | The wall | Growth ladder, GPU reality | Climb to Level 5 or 6 in fast mode |
 | The quantum turn | Qubits, Shor period finding, simulator demos, post quantum migration | Section 5: qubit playground, Bell state, tiny Shor, simulator wall |
+| The post quantum answer | ML-KEM replacement, noise simulation, why Shor has nothing to grab | Section 6: toy Module-LWE simulation, noise on and off |
 
 ## 🗂️ Repo Layout
 
@@ -113,6 +123,7 @@ The deck at [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) (
 | [web/index.html](web/index.html) | The ECDLP Lab web app, single file build |
 | [slides/ecdlp-teaching-deck.pptx](slides/ecdlp-teaching-deck.pptx) | The teaching slide deck |
 | [gpu/](gpu/README.md) | CPU vs GPU race: design note, solver source, measured results in [gpu/RESULTS.md](gpu/RESULTS.md), and raw run output |
+| [docs/ML-KEM.md](docs/ML-KEM.md) | ML-KEM guide: worked toy example, why Shor does not apply, FIPS 203 parameters, teaching order |
 | [ARTIFACTS.md](ARTIFACTS.md) | Artifact manifest with sizes and SHA-256 checksums |
 
 ## 🛡️ Safety And Education Note

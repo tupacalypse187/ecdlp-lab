@@ -162,6 +162,17 @@
   .wall-big{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800;line-height:1.1}
   .myth{background:var(--pink-soft);border:1px solid var(--pink);border-radius:12px;padding:14px 16px}
   .myth p,.callout p{margin:0}
+  /* ML-KEM module */
+  .lwe-box{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:12px 14px;font-size:.82rem;line-height:1.7;overflow-x:auto;white-space:pre-wrap;word-break:break-word;min-height:64px}
+  .lwe-matrix{white-space:pre-wrap}
+  .lwe-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.lwe-controls{grid-template-columns:1fr}}
+  .lwe-verdict{border-radius:12px;padding:12px 14px;font-size:.92rem;margin-top:12px;background:var(--panel2);border:1px solid var(--line)}
+  .lwe-verdict.ok{background:var(--green-soft);border-color:var(--green)}
+  .lwe-verdict.bad{background:var(--red-soft);border-color:var(--red)}
+  .lwe-verdict p{margin:0}
+  .stats3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:640px){.stats3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -505,9 +516,139 @@
     </div>
   </section>
 
+  <!-- ============ ML-KEM MODULE ============ -->
+  <section aria-labelledby="mlkemH">
+    <h2 id="mlkemH">6 · ML-KEM: hiding a secret in noisy equations</h2>
+    <p class="sub">Shor ends the ECC story because ECDLP hides a period. ML-KEM, the NIST post-quantum key exchange standard (FIPS 203, from Kyber), hides its secret somewhere else entirely: in a system of linear equations with small random errors stirred in. Below is a working toy version with real arithmetic in your browser, small enough that you can see every number.</p>
+
+    <div class="myth" role="note">
+      <p><b>Say it precisely: post-quantum resistant, not &ldquo;quantum-proof.&rdquo;</b> No proof exists that a quantum computer can never break ML-KEM, and anyone selling one is overselling. Confidence rests on four legs: the hardness of the Module Learning With Errors (Module-LWE) problem, reductions connecting it to hard lattice problems that have resisted decades of attack, extensive public cryptanalysis during the NIST competition, and standardisation as FIPS 203. That is the same kind of confidence ECC once had against classical attacks: well earned, never absolute.</p>
+    </div>
+
+    <p style="color:var(--muted);max-width:52rem;margin-top:16px">One more piece of vocabulary. ML-KEM is a <b style="color:var(--ink)">KEM</b>, a key encapsulation mechanism: it establishes a shared secret between two parties. It does not encrypt arbitrary data itself (the shared secret keys something like AES for that), and it is not a signature scheme. <b style="color:var(--ink)">ML-DSA</b> is the signature counterpart. In practice it is usually deployed as a <b style="color:var(--ink)">hybrid</b>, ECC plus ML-KEM together, so an attacker must break both halves to get the session key.</p>
+
+    <!-- A: toy LWE simulation -->
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">A · Toy LWE, step by step (real maths, not production ML-KEM)</h3>
+      <p style="color:var(--muted);max-width:52rem">Parameters you can hold in your head: modulus <span class="mono" style="color:var(--ink)">q = 251</span>, secret dimension <span class="mono" style="color:var(--ink)">n = 4</span>, and <span class="mono" style="color:var(--ink)">m = 6</span> public equations. The secret <span class="mono" style="color:var(--ink)">s</span> has small entries in [-2, 2]. The public key is a random matrix <span class="mono" style="color:var(--ink)">A</span> and <span class="mono" style="color:var(--ink)">t = A&middot;s + e (mod 251)</span>, where <span class="mono" style="color:var(--ink)">e</span> is a small error. <b style="color:var(--ink)">This toy is not secure and is not ML-KEM</b>: at dimension 4 you could brute force the secret by hand. It exists so the mechanism is visible. What the real thing adds is listed in panel E.</p>
+      <div class="lwe-controls">
+        <div>
+          <label class="flabel" for="lweNoise">Noise (the whole trick)</label>
+          <select id="lweNoise">
+            <option value="on" selected>Noise ON: small errors e, e1, e2</option>
+            <option value="off">Noise OFF: plain linear algebra</option>
+          </select>
+        </div>
+        <div>
+          <label class="flabel" for="lweBit">Message bit to encapsulate</label>
+          <select id="lweBit">
+            <option value="1" selected>1 (encoded as about q/2 = 126)</option>
+            <option value="0">0 (encoded as 0)</option>
+          </select>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="button" id="lweKeygen">1 · Generate keys</button>
+        <button class="btn" type="button" id="lweEncap">2 · Encapsulate</button>
+        <button class="btn" type="button" id="lweDecap">3 · Decapsulate</button>
+      </div>
+      <div class="grid2" style="margin-top:14px">
+        <div>
+          <label class="flabel">Key generation: t = A&middot;s + e (mod 251)</label>
+          <div class="lwe-box lwe-matrix mono" id="lweKeyBox" aria-live="polite"></div>
+        </div>
+        <div>
+          <label class="flabel">Encapsulation and decapsulation</label>
+          <div class="lwe-box mono" id="lweCtBox" aria-live="polite"></div>
+          <div class="lwe-verdict" id="lweDecapBox" role="status"><p>Encapsulate, then decapsulate. Watch the residual noise stay far inside the decision boundary.</p></div>
+        </div>
+      </div>
+      <p class="hint">Encapsulation picks random <span class="mono">r</span> (entries 0 or 1) and fresh small errors, then sends <span class="mono">u = A&#7511;&middot;r + e1</span> and <span class="mono">v = t&#7511;&middot;r + e2 + encode(bit)</span>. The secret holder computes <span class="mono">v &minus; s&#7511;&middot;u</span>. The big terms cancel exactly, leaving the encoded bit plus a small residual: <span class="mono">e&#7511;&middot;r + e2 &minus; s&#7511;&middot;e1</span>. Rounding to the nearer of 0 or 126 recovers the bit, as long as the residual stays within about q/4 = 62.8 of zero. Real ML-KEM does this for 256 bits of message at once, then hashes the result into a 32 byte shared secret.</p>
+    </div>
+
+    <!-- B: noise trick -->
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3 style="margin-top:0">B · The noise is the whole trick</h3>
+        <p style="color:var(--muted)">Without noise, <span class="mono" style="color:var(--ink)">t = A&middot;s</span> is a high school problem: Gaussian elimination recovers <span class="mono" style="color:var(--ink)">s</span> exactly, at any dimension, in polynomial time. Add a small unknown error to every equation and the system stops being consistent at all. There is no exact solution to find; the attacker must find the <i>small</i> secret that <i>nearly</i> satisfies the equations, and that &ldquo;nearly&rdquo; is the hard lattice problem.</p>
+        <p style="color:var(--muted)">Try it on the keys above. The attack below gets only the public <span class="mono" style="color:var(--ink)">A</span> and <span class="mono" style="color:var(--ink)">t</span>, exactly what an eavesdropper sees. Then switch noise OFF (the same <span class="mono" style="color:var(--ink)">A</span> and <span class="mono" style="color:var(--ink)">s</span> are kept, so the comparison is fair) and attack again.</p>
+        <div class="btnrow">
+          <button class="btn primary" type="button" id="lweAttack">Attack: Gaussian elimination on A, t</button>
+        </div>
+        <div class="lwe-verdict" id="lweAttackBox" role="status"><p>No attack run yet.</p></div>
+      </div>
+
+      <!-- C: trials -->
+      <div class="card">
+        <h3 style="margin-top:0">C · How much noise is too much?</h3>
+        <p style="color:var(--muted)">Noise protects the secret, but decapsulation only works while the residual stays inside q/4. Run 500 fresh encapsulations and look at where the residuals land. Then crank the noise size up and watch failures appear.</p>
+        <label class="flabel" for="lweNoiseSize">Error size: each error drawn from [-<span class="mono" id="lweNoiseSizeTxt">3</span>, <span class="mono" id="lweNoiseSizeTxt2">3</span>]</label>
+        <input type="range" id="lweNoiseSize" min="1" max="30" value="3" />
+        <div class="btnrow" style="margin-top:6px">
+          <button class="btn primary" type="button" id="lweTrials">Run 500 trials</button>
+        </div>
+        <svg id="lweHist" viewBox="0 0 560 230" style="width:100%;height:auto;margin-top:10px" role="img" aria-label="Histogram of residual noise over many trials, with the plus and minus q over 4 decision boundaries marked"></svg>
+        <p class="hint" id="lweTrialsMsg"></p>
+        <p class="hint">Real ML-KEM parameters are chosen so a decryption failure is astronomically rare, far rarer than hardware errors. It also applies the Fujisaki-Okamoto (FO) transform: decapsulation re-checks the ciphertext, and anything malformed or tampered with yields a pseudorandom secret instead of an error message (implicit rejection), so an attacker learns nothing from failures.</p>
+      </div>
+    </div>
+
+    <!-- D: scaling -->
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">D · Scaling: honest work stays cheap, attack work explodes</h3>
+      <p style="color:var(--muted);max-width:52rem">Legitimate key generation, encapsulation, and decapsulation are matrix arithmetic: polynomial in the dimension, so doubling the dimension roughly quadruples a toy dense-matrix bill (real ML-KEM uses the NTT and does better). The secret space, by contrast, multiplies with every coefficient added. Drag the dimension from this toy to real sizes.</p>
+      <label class="flabel" for="lweDim">Secret dimension: <span class="mono" id="lweDimTxt">768</span> coefficients</label>
+      <input type="range" id="lweDim" min="4" max="1024" step="4" value="768" />
+      <div class="stats stats3">
+        <div class="stat"><div class="v mono" id="lweLegit"></div><div class="l">Honest matrix ops (about d&sup2;)</div></div>
+        <div class="stat"><div class="v mono" id="lweSpace"></div><div class="l">Secret possibilities (5 per coefficient)</div></div>
+        <div class="stat"><div class="v mono" id="lweSpaceBits"></div><div class="l">That space in bits</div></div>
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>Dimension</th><th>Honest ops (about d&sup2;)</th><th>Secret space</th><th>Reality check</th></tr></thead>
+          <tbody id="lweScaleTable"></tbody>
+        </table>
+      </div>
+      <p class="hint">Read the secret space honestly: brute force is <b>not</b> the best attack, and that column is not a security claim. The best known attacks are lattice reduction (BKZ, in primal and dual forms), which do far better than guessing but still cost time exponential in the dimension and block size. ML-KEM parameter sets are sized against those BKZ cost estimates, with margin, not against the naive 5<sup>d</sup> count. The shape of the lesson survives either way: polynomial for the owner, exponential for the attacker, and no known algorithm, quantum or classical, collapses that gap.</p>
+    </div>
+
+    <!-- Why Shor does not apply -->
+    <div class="grid2" style="margin-top:16px">
+      <div class="card">
+        <h3 style="margin-top:0">Why Shor has nothing to grab here</h3>
+        <p style="color:var(--muted)">Shor is not a universal skeleton key. It needs a specific structure: a hidden period, or more generally a hidden subgroup of an abelian group. ECDLP has one, which is why the QFT in &sect;5 could concentrate probability on multiples of the period. Factoring has one too.</p>
+        <p style="color:var(--muted);margin-bottom:0">Module-LWE presents no known period. The public key is a noisy linear system; there is no periodic function of the secret for a QFT to interfere into peaks. Decades of quantum algorithm research have produced no Shor-like attack on LWE, and the problem was chosen for standardisation partly because its structure resists that entire family of techniques.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">What quantum does still buy an attacker</h3>
+        <p style="color:var(--muted)">Not nothing, and the parameters admit it. Quantum methods speed up pieces of lattice attacks, such as sieving inside BKZ, and Grover-style search gives square-root speedups on unstructured search. Those are polynomial or Grover-like gains on parts of the attack, not a collapse from exponential to polynomial.</p>
+        <p style="color:var(--muted);margin-bottom:0">That is exactly why the parameter sets below target AES-128, AES-192, and AES-256 security categories <i>after</i> accounting for quantum attacks. Compare ECC: Shor does not shave bits off P-256, it ends it. ML-KEM pays a tax to quantum hardware; ECC pays everything.</p>
+      </div>
+    </div>
+
+    <!-- E: real parameters -->
+    <div class="card" style="margin-top:16px">
+      <h3 style="margin-top:0">E · The real thing: FIPS 203 parameters</h3>
+      <p style="color:var(--muted)">All three sets use modulus <span class="mono" style="color:var(--ink)">q = 3329</span> and 256-coefficient polynomials (<span class="mono" style="color:var(--ink)">n = 256</span>). The rank <span class="mono" style="color:var(--ink)">k</span> is the dial: the secret is k polynomials, so 512, 768, or 1024 coefficients in total.</p>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>Parameter set</th><th>k</th><th>NIST category</th><th>Encapsulation (public) key</th><th>Ciphertext</th><th>Shared secret</th></tr></thead>
+          <tbody>
+            <tr><td><b>ML-KEM-512</b></td><td class="mono">2</td><td>1 (about AES-128)</td><td class="mono">800 bytes</td><td class="mono">768 bytes</td><td class="mono">32 bytes</td></tr>
+            <tr><td><b>ML-KEM-768</b></td><td class="mono">3</td><td>3 (about AES-192)</td><td class="mono">1,184 bytes</td><td class="mono">1,088 bytes</td><td class="mono">32 bytes</td></tr>
+            <tr><td><b>ML-KEM-1024</b></td><td class="mono">4</td><td>5 (about AES-256)</td><td class="mono">1,568 bytes</td><td class="mono">1,568 bytes</td><td class="mono">32 bytes</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--muted)">The price of post-quantum resistance is visible in that table: a P-256 public key is 33 bytes compressed, an ML-KEM-768 key is 1,184. The maths is fast, often faster than ECC, but the keys and ciphertexts are bigger, which is the real engineering cost of migration.</p>
+      <p style="color:var(--muted);margin-bottom:0"><b style="color:var(--ink)">What the toy above omits, honestly:</b> real ML-KEM works with modules of polynomials in the ring Z<sub>q</sub>[x]/(x<sup>256</sup> + 1), not plain integer vectors; multiplication uses the Number Theoretic Transform (NTT); the matrix A is expanded from a short seed with a hash-based XOF rather than sent in full; secrets and errors come from centred binomial (CBD) sampling; ciphertexts are compressed, which adds a little more noise on purpose; a 256 bit message is encapsulated and hashed into the shared secret, not one visible bit; and the FO transform with implicit rejection wraps the whole scheme, implemented in constant time. The core you simulated, noisy equations, cancellation, and rounding inside a decision boundary, is genuinely the core. Everything else is efficiency, compactness, and armour.</p>
+    </div>
+  </section>
+
   <!-- ============ LEARN MORE ============ -->
   <section aria-labelledby="faqH">
-    <h2 id="faqH">6 · Check your understanding</h2>
+    <h2 id="faqH">7 · Check your understanding</h2>
     <details>
       <summary>If BSGS needs √n steps, why not just use a 64-bit key? √64 bits is only 2³² steps — crackable, right?</summary>
       <p>Exactly right — and that's the lesson. <b>Effective security is half the key size</b> against these attacks: a k-bit curve gives about k/2 bits of classical security. 64-bit → ~32-bit security (a weekend project). 128-bit → ~64-bit (serious hardware, borderline). <b>256-bit → ~128-bit security</b>, which is the standard target — the same level AES-128 aims for.</p>
@@ -523,6 +664,10 @@
     <details>
       <summary>Did the quantum demo in §5 just break anything real?</summary>
       <p>No. It factored 15 on a <b>classical simulator</b> with 7 simulated qubits — the mechanics of Shor (superposition, entanglement, QFT interference, period → answer) are real, but the simulator paid 2⁷ amplitudes of classical memory to do it and got <b>zero speedup</b>. Scaling that simulator to a real P-256 key would need 2²⁵⁶ amplitudes. A real break needs a fault-tolerant quantum computer with thousands of logical qubits; none exists. The demo's job is to show <i>why</i> such a machine would matter, not to pretend we have one.</p>
+    </details>
+    <details>
+      <summary>So is ML-KEM quantum-proof? Should everything switch to it today?</summary>
+      <p>Resistant, not proof: no proof exists that a quantum computer can never break Module-LWE, only strong evidence from hardness reductions, years of cryptanalysis, and FIPS 203 standardisation. The practical answer is <b>hybrid key exchange</b>, ECC plus ML-KEM together, which browsers and TLS stacks are already rolling out. If Shor-capable hardware arrives, the ML-KEM half holds; if a classical flaw were found in ML-KEM, the ECC half holds. Data that must stay secret for decades is the urgent case, because of harvest now, decrypt later.</p>
     </details>
     <details>
       <summary>What would I need to reproduce the GPU version?</summary>
@@ -1126,6 +1271,197 @@ function wallRender(){
 }
 $("wallRange").addEventListener("input",wallRender);
 wallRender();
+
+/* ================= ML-KEM module: toy LWE, real arithmetic ================= */
+/* q=251, n=4, m=6. Verified by execution at build time: decapsulation recovers
+   the bit at default noise, Gaussian elimination recovers s with noise off,
+   and the noise-on system is inconsistent. */
+const LWE_Q=251, LWE_N=4, LWE_M=6, LWE_B=3, LWE_ENC=Math.round(LWE_Q/2); /* 126 */
+let lweKey=null, lweCt=null;
+function lweRnd(lo,hi){ return lo+Math.floor(Math.random()*(hi-lo+1)); }
+function lweVec(v){ return "["+v.join(", ")+"]"; }
+function lweDot(a,b){ return a.reduce(function(acc,x,i){ return acc+x*b[i]; },0); }
+function lweMakeKeys(B,noise,keep){
+  const A=keep?keep.A:Array.from({length:LWE_M},function(){ return Array.from({length:LWE_N},function(){ return lweRnd(0,LWE_Q-1); }); });
+  let s=keep?keep.s:null;
+  if(!s){ do{ s=Array.from({length:LWE_N},function(){ return lweRnd(-2,2); }); }while(s.every(function(x){ return x===0; })); }
+  const e=Array.from({length:LWE_M},function(){ return noise?lweRnd(-B,B):0; });
+  const t=A.map(function(row,i){ return mod(lweDot(row,s)+e[i],LWE_Q); });
+  return {A:A,s:s,e:e,t:t};
+}
+function lweMakeCt(k,bit,B,noise){
+  const r=Array.from({length:LWE_M},function(){ return lweRnd(0,1); });
+  const e1=Array.from({length:LWE_N},function(){ return noise?lweRnd(-B,B):0; });
+  const e2=noise?lweRnd(-B,B):0;
+  const u=Array.from({length:LWE_N},function(_,j){
+    return mod(k.A.reduce(function(acc,row,i){ return acc+row[j]*r[i]; },0)+e1[j],LWE_Q);
+  });
+  const v=mod(lweDot(k.t,r)+e2+bit*LWE_ENC,LWE_Q);
+  const residual=lweDot(k.e,r)+e2-lweDot(k.s,e1);
+  return {r:r,e1:e1,e2:e2,u:u,v:v,bit:bit,residual:residual};
+}
+function lweOpen(k,c){
+  const w=mod(c.v-lweDot(k.s,c.u),LWE_Q);
+  const d0=Math.min(w,LWE_Q-w);
+  const raw=Math.abs(w-LWE_ENC), d1=Math.min(raw,LWE_Q-raw);
+  return {w:w,bit:d1<d0?1:0};
+}
+function lweNoiseOn(){ return $("lweNoise").value==="on"; }
+function lweRenderKeys(){
+  const k=lweKey;
+  const rows=k.A.map(function(row){ return "  ["+row.map(function(x){ return String(x).padStart(3," "); }).join(" ")+" ]"; }).join("\n");
+  $("lweKeyBox").textContent=
+    "A (public matrix, 6 x 4):\n"+rows+"\n"+
+    "s (secret, small):  "+lweVec(k.s)+"\n"+
+    "e (small error):    "+lweVec(k.e)+(lweNoiseOn()?"":"   (noise OFF)")+"\n"+
+    "t = A·s + e mod 251:\n  "+lweVec(k.t)+"\n"+
+    "Public key: A and t. Secret key: s.";
+}
+function lweDoKeygen(keep){
+  lweKey=lweMakeKeys(LWE_B,lweNoiseOn(),keep||null);
+  lweCt=null;
+  lweRenderKeys();
+  $("lweCtBox").textContent="Keys ready. Press 2 to encapsulate the chosen bit using only the public A and t.";
+  const db=$("lweDecapBox"); db.className="lwe-verdict";
+  db.innerHTML="<p>Encapsulate, then decapsulate. Watch the residual noise stay far inside the decision boundary.</p>";
+  const ab=$("lweAttackBox"); ab.className="lwe-verdict";
+  ab.innerHTML="<p>New keys generated. Run the Gaussian elimination attack in panel B against the public A and t.</p>";
+}
+function lweDoEncap(){
+  if(!lweKey) lweDoKeygen(null);
+  const bit=+$("lweBit").value;
+  lweCt=lweMakeCt(lweKey,bit,LWE_B,lweNoiseOn());
+  const c=lweCt;
+  $("lweCtBox").textContent=
+    "bit = "+c.bit+", encode(bit) = "+(c.bit*LWE_ENC)+"\n"+
+    "r (random 0/1): "+lweVec(c.r)+"\n"+
+    "e1 = "+lweVec(c.e1)+",  e2 = "+c.e2+"\n"+
+    "u = A^T·r + e1 mod 251 = "+lweVec(c.u)+"\n"+
+    "v = t^T·r + e2 + encode(bit) = "+c.v+"\n"+
+    "Ciphertext sent: u and v. r, e1, e2 are thrown away.";
+  const db=$("lweDecapBox"); db.className="lwe-verdict";
+  db.innerHTML="<p>Ciphertext ready. Press 3: only the holder of s can cancel the big terms.</p>";
+}
+function lweDoDecap(){
+  if(!lweCt){ lweDoEncap(); }
+  const c=lweCt, out=lweOpen(lweKey,c);
+  const ok=out.bit===c.bit;
+  const db=$("lweDecapBox"); db.className="lwe-verdict "+(ok?"ok":"bad");
+  db.innerHTML="<p><b>v &minus; s&#7511;&middot;u = "+out.w+" (mod 251)</b>, which is encode("+c.bit+") = "+(c.bit*LWE_ENC)+" plus residual noise <b>"+c.residual+"</b> (e&#7511;&middot;r + e2 &minus; s&#7511;&middot;e1). The decision boundary is about q/4 = 62.8 either way, so a residual of "+c.residual+" rounds safely to <b>bit "+out.bit+"</b>. "+(ok?"Recovered bit matches the encapsulated bit. Verified.":"This residual crossed the boundary: a decryption failure. Panel C shows how noise size controls this.")+"</p>";
+}
+/* Gaussian elimination (RREF) mod 251 on the overdetermined public system */
+function lweSolve(A,t){
+  const M=A.map(function(row,i){ return row.map(function(x){ return mod(x,LWE_Q); }).concat([mod(t[i],LWE_Q)]); });
+  const pivots=[]; let r=0;
+  for(let col=0;col<LWE_N&&r<LWE_M;col++){
+    let p=-1;
+    for(let i=r;i<LWE_M;i++) if(M[i][col]!==0){ p=i; break; }
+    if(p<0) continue;
+    const tmp=M[r]; M[r]=M[p]; M[p]=tmp;
+    const iv=inv(M[r][col],LWE_Q);
+    M[r]=M[r].map(function(x){ return mod(x*iv,LWE_Q); });
+    for(let i=0;i<LWE_M;i++){
+      if(i!==r&&M[i][col]!==0){ const f=M[i][col]; M[i]=M[i].map(function(x,j){ return mod(x-f*M[r][j],LWE_Q); }); }
+    }
+    pivots.push(col); r++;
+  }
+  for(let i=0;i<LWE_M;i++){
+    if(M[i].slice(0,LWE_N).every(function(x){ return x===0; })&&M[i][LWE_N]!==0) return {inconsistent:true,row:M[i]};
+  }
+  const x=Array(LWE_N).fill(0);
+  pivots.forEach(function(col,i){ x[col]=M[i][LWE_N]; });
+  return {inconsistent:false,x:x};
+}
+function lweDoAttack(){
+  if(!lweKey) lweDoKeygen(null);
+  const sol=lweSolve(lweKey.A,lweKey.t);
+  const ab=$("lweAttackBox");
+  if(sol.inconsistent){
+    ab.className="lwe-verdict ok";
+    ab.innerHTML="<p><b>Attack failed: the equations are inconsistent.</b> Elimination reduces a row to 0 = "+sol.row[LWE_N]+" (mod 251), which no secret can satisfy. The small error e saw to that. There is no exact solution to steal; the attacker would have to search for a small s that nearly fits, and at real dimensions that lattice problem is the exponential wall. Now switch noise OFF above and run this again.</p>";
+  } else {
+    const signed=sol.x.map(function(x){ return x>LWE_Q/2?x-LWE_Q:x; });
+    const match=signed.every(function(x,i){ return x===lweKey.s[i]; });
+    ab.className="lwe-verdict "+(match?"bad":"ok");
+    ab.innerHTML=match
+      ? "<p><b>Secret recovered exactly: s = "+lweVec(signed)+".</b> With no noise this is plain linear algebra, and elimination would work just as well at dimension 1024. Size alone never saved anyone here; the noise does the work. Switch noise back ON and attack again.</p>"
+      : "<p><b>Elimination returned "+lweVec(signed)+", which is not the small secret.</b> A consistent-looking answer that is not small is garbage for the attacker: it does not decapsulate. Generate fresh keys and try again.</p>";
+  }
+}
+function lweRunTrials(){
+  const B=+$("lweNoiseSize").value;
+  $("lweNoiseSizeTxt").textContent=B; $("lweNoiseSizeTxt2").textContent=B;
+  const residuals=[]; let failures=0;
+  for(let i=0;i<500;i++){
+    const k=lweMakeKeys(B,true,null);
+    const bit=lweRnd(0,1);
+    const c=lweMakeCt(k,bit,B,true);
+    residuals.push(c.residual);
+    if(lweOpen(k,c).bit!==bit) failures++;
+  }
+  const maxAbs=Math.max.apply(null,residuals.map(function(x){ return Math.abs(x); }));
+  const bound=Math.ceil(Math.max(80,maxAbs+5)/20)*20;
+  const bins=25, counts=Array(bins).fill(0);
+  residuals.forEach(function(x){
+    let idx=Math.floor((x+bound)/(2*bound)*bins);
+    idx=Math.max(0,Math.min(bins-1,idx)); counts[idx]++;
+  });
+  const W=560,H=230,pad=34,base=H-34,top=18;
+  const maxC=Math.max.apply(null,counts);
+  const X=function(v){ return pad+(v+bound)/(2*bound)*(W-2*pad); };
+  let s="";
+  counts.forEach(function(cnt,i){
+    const x0=pad+i*(W-2*pad)/bins, w=(W-2*pad)/bins-2;
+    const centre=-bound+(i+0.5)*(2*bound)/bins;
+    const h=maxC?(cnt/maxC)*(base-top):0;
+    s+='<rect x="'+x0.toFixed(1)+'" y="'+(base-h).toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="2" fill="'+(Math.abs(centre)>LWE_Q/4?"var(--pink)":"var(--teal)")+'"/>';
+  });
+  [-LWE_Q/4,LWE_Q/4].forEach(function(v){
+    s+='<line x1="'+X(v).toFixed(1)+'" y1="'+top+'" x2="'+X(v).toFixed(1)+'" y2="'+base+'" stroke="var(--pink)" stroke-width="2" stroke-dasharray="5 4"/>';
+  });
+  s+='<line x1="'+X(0).toFixed(1)+'" y1="'+top+'" x2="'+X(0).toFixed(1)+'" y2="'+base+'" stroke="var(--muted)" stroke-width="1"/>';
+  s+='<line x1="'+pad+'" y1="'+base+'" x2="'+(W-pad)+'" y2="'+base+'" stroke="var(--line)"/>';
+  s+='<text x="'+X(-LWE_Q/4).toFixed(1)+'" y="12" font-size="11.5" font-weight="700" text-anchor="middle" fill="var(--pink)">-q/4</text>';
+  s+='<text x="'+X(LWE_Q/4).toFixed(1)+'" y="12" font-size="11.5" font-weight="700" text-anchor="middle" fill="var(--pink)">+q/4</text>';
+  s+='<text x="'+pad+'" y="'+(H-10)+'" font-size="11.5" fill="var(--muted)">-'+bound+'</text>';
+  s+='<text x="'+X(0).toFixed(1)+'" y="'+(H-10)+'" font-size="11.5" text-anchor="middle" fill="var(--muted)">residual noise 0</text>';
+  s+='<text x="'+(W-pad)+'" y="'+(H-10)+'" font-size="11.5" text-anchor="end" fill="var(--muted)">+'+bound+'</text>';
+  $("lweHist").innerHTML=s;
+  $("lweTrialsMsg").textContent="500 trials at error size "+B+": largest residual "+maxAbs+", decision boundary 62.8, failures "+failures+" of 500. "+(failures===0?"Every residual landed well inside the boundary. Drag the noise size up to about 15 or more and run again to break it on purpose.":"Residuals past the pink lines round to the wrong bit. Real parameters sit far to the left of this regime, with failure astronomically rare.");
+}
+function lweSpace(d){ return d<=12?fmt(Math.pow(5,d)):"about 10^"+Math.round(d*Math.log10(5)); }
+function lweScaleRender(){
+  const d=+$("lweDim").value;
+  $("lweDimTxt").textContent=fmt(d);
+  $("lweLegit").textContent=fmt(d*d);
+  $("lweSpace").textContent=lweSpace(d);
+  $("lweSpaceBits").textContent=fmt(Math.round(d*Math.log2(5)))+" bits";
+}
+(function lweScaleTable(){
+  const rows=[
+    [4,"This toy: brute force it by hand"],
+    [64,"Honest work still trivial, guessing already hopeless"],
+    [256,"One ML-KEM polynomial"],
+    [512,"ML-KEM-512 secret size"],
+    [768,"ML-KEM-768 secret size"],
+    [1024,"ML-KEM-1024 secret size"]
+  ];
+  $("lweScaleTable").innerHTML=rows.map(function(r){
+    return "<tr><td class='mono'><b>"+fmt(r[0])+"</b></td><td class='mono'>"+fmt(r[0]*r[0])+"</td><td class='mono'>"+lweSpace(r[0])+"</td><td>"+r[1]+"</td></tr>";
+  }).join("");
+})();
+$("lweKeygen").addEventListener("click",function(){ lweDoKeygen(null); });
+$("lweEncap").addEventListener("click",lweDoEncap);
+$("lweDecap").addEventListener("click",lweDoDecap);
+$("lweAttack").addEventListener("click",lweDoAttack);
+$("lweNoise").addEventListener("change",function(){ lweDoKeygen(lweKey); });
+$("lweTrials").addEventListener("click",lweRunTrials);
+$("lweNoiseSize").addEventListener("input",function(){
+  $("lweNoiseSizeTxt").textContent=$("lweNoiseSize").value;
+  $("lweNoiseSizeTxt2").textContent=$("lweNoiseSize").value;
+});
+$("lweDim").addEventListener("input",lweScaleRender);
+lweDoKeygen(null); lweDoEncap(); lweDoDecap(); lweRunTrials(); lweScaleRender();
 
 /* Init */
 dSecret=newRandomD();
